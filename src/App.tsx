@@ -724,8 +724,13 @@ export default function App() {
   );
 
   const hydrateListenerData = useCallback(
-    async (targetListenerId: string, syncLocalIfNeeded: boolean, forceCloudRefresh = false) => {
-      const snapshot = await fetchNeonLibrary(targetListenerId, forceCloudRefresh);
+    async (
+      targetListenerId: string,
+      syncLocalIfNeeded: boolean,
+      forceCloudRefresh = false,
+      checkRev = false
+    ) => {
+      const snapshot = await fetchNeonLibrary(targetListenerId, forceCloudRefresh, { checkRev });
       if (snapshot && snapshot.connected) {
         if (syncLocalIfNeeded) {
           const local = recStateRef.current;
@@ -837,23 +842,33 @@ export default function App() {
 
   const lastCloudCheckAtRef = useRef(0);
   const syncCloudIfStale = useCallback(
-    async (forcePull = false) => {
+    async (forcePull = false, checkRev = false) => {
       if (!authUserRef.current && !hasCloudSessionHint()) return;
+      if (pendingCloudMutationsRef.current > 0) return;
       const now = Date.now();
-      if (!forcePull && now - lastCloudCheckAtRef.current < 30_000) return;
+      const cooldownMs = checkRev ? 4_000 : 30_000;
+      if (!forcePull && now - lastCloudCheckAtRef.current < cooldownMs) return;
       lastCloudCheckAtRef.current = now;
       const targetId = authUserRef.current?.listenerId || getOrCreateListenerIdentity().listenerId;
-      await hydrateListenerData(targetId, hasPendingCloudOps(), forcePull);
+      await hydrateListenerData(targetId, hasPendingCloudOps(), forcePull, checkRev);
     },
     [hydrateListenerData]
   );
 
-  // Also check Neon rev when user opens Favorites & Albums so laptop & APK always match
+  // Also check Neon rev when user opens or actively views Favorites & Albums so laptop & APK stay synced
   useEffect(() => {
-    if (currentTab === 'favorites') {
-      void syncCloudIfStale(false);
-    }
-  }, [currentTab, syncCloudIfStale]);
+    if (currentTab !== 'favorites') return;
+    if (!authUserRef.current && !hasCloudSessionHint()) return;
+    void syncCloudIfStale(false, true);
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void syncCloudIfStale(false, true);
+      }
+    }, 6_000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [currentTab, authUser, syncCloudIfStale]);
 
   // Hydrate Neon Auth session, Postgres library, blends, and share deep-links (?blend= / ?album=)
   useEffect(() => {
@@ -964,7 +979,7 @@ export default function App() {
     };
     const handleVisibleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
-        void syncCloudIfStale(false);
+        void syncCloudIfStale(false, true);
       }
     };
     const unsubCrossTab = subscribeCrossTabLibrarySync((updatedListenerId) => {

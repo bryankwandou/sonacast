@@ -19,11 +19,11 @@ const PENDING_OPS_STORAGE_KEY = 'sonacast_pending_cloud_ops_v1';
 const CLOUD_BACKOFF_STORAGE_KEY = 'sonacast_cloud_backoff_until_v1';
 const CLOUD_BACKOFF_STREAK_KEY = 'sonacast_cloud_backoff_streak_v1';
 
-// 45s revision-checked TTL keeps signed-in accounts synchronized across laptop & APK while costing ~80 bytes when unchanged
+// 45s cold-cache TTL + on-demand rev-check keeps signed-in accounts synchronized across laptop & APK
 const LIB_CACHE_TTL_MS = 45_000;
 const BLENDS_CACHE_TTL_MS = 60 * 60 * 1000;
-// 4s debounce window coalesces rapid edits into 1 single batch_ops POST without stalling cross-device updates
-const CLOUD_FLUSH_DEBOUNCE_MS = 4_000;
+// 1.5s debounce window coalesces rapid edits into 1 single batch_ops POST for near-instant cross-device sync
+const CLOUD_FLUSH_DEBOUNCE_MS = 1_500;
 const BACKOFF_LADDER_MS = [60_000, 180_000, 600_000, 1_800_000] as const;
 const SYNC_BROADCAST_CHANNEL = 'sonacast_sync_v1';
 
@@ -686,7 +686,8 @@ function scheduleCloudOp(op: PendingCloudOp): void {
 
 export async function fetchNeonLibrary(
   listenerId: string,
-  forceRefresh = false
+  forceRefresh = false,
+  opts?: { checkRev?: boolean }
 ): Promise<CloudLibrarySnapshot | null> {
   const cleanId = sanitizeId(listenerId, '', 96);
   if (!cleanId) return null;
@@ -696,7 +697,13 @@ export async function fetchNeonLibrary(
     return cached?.snapshot || buildEmptySnapshot(cleanId, getOrCreateListenerIdentity().displayName);
   }
 
-  if (!forceRefresh && cached && cached.remoteSyncedAt > 0 && Date.now() - cached.remoteSyncedAt < LIB_CACHE_TTL_MS) {
+  if (
+    !forceRefresh &&
+    !opts?.checkRev &&
+    cached &&
+    cached.remoteSyncedAt > 0 &&
+    Date.now() - cached.remoteSyncedAt < LIB_CACHE_TTL_MS
+  ) {
     return cached.snapshot;
   }
 
