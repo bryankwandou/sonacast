@@ -302,21 +302,56 @@ async function applySingleLibraryAction(sql, listenerId, action, body) {
 
   if (action === 'sync_local_state') {
     const localFavs = Array.isArray(body.favorites) ? body.favorites.slice(0, 200) : [];
+    const favRecords = [];
     for (const rawTrack of localFavs) {
       const track = normalizeTrackPayload(rawTrack);
       if (!track) continue;
+      favRecords.push({
+        track_id: track.id,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        duration: track.duration,
+        cover_url: track.coverUrl,
+        genre: track.genre,
+        bpm: track.bpm,
+        track_json: track
+      });
+    }
+    if (favRecords.length > 0) {
       await sql`
         INSERT INTO favorites (
           listener_id, track_id, title, artist, album, duration, cover_url, genre, bpm, track_json
         )
-        VALUES (
-          ${listenerId}, ${track.id}, ${track.title}, ${track.artist}, ${track.album},
-          ${track.duration}, ${track.coverUrl}, ${track.genre}, ${track.bpm}, ${JSON.stringify(track)}::jsonb
+        SELECT
+          ${listenerId},
+          r.track_id,
+          r.title,
+          r.artist,
+          r.album,
+          r.duration,
+          r.cover_url,
+          r.genre,
+          r.bpm,
+          r.track_json
+        FROM jsonb_to_recordset(${JSON.stringify(favRecords)}::jsonb) AS r(
+          track_id TEXT,
+          title TEXT,
+          artist TEXT,
+          album TEXT,
+          duration INT,
+          cover_url TEXT,
+          genre TEXT,
+          bpm INT,
+          track_json JSONB
         )
         ON CONFLICT (listener_id, track_id) DO NOTHING
       `;
     }
+
     const localAlbums = Array.isArray(body.albums) ? body.albums.slice(0, 30) : [];
+    const albumRowsToInsert = [];
+    const albumTrackRowsToInsert = [];
     for (const alb of localAlbums) {
       const albId = sanitizeId(alb?.id, '', 96);
       const albName = sanitizeText(alb?.name, 80);
@@ -326,21 +361,62 @@ async function applySingleLibraryAction(sql, listenerId, action, body) {
         ? requestedShare
         : makeShareCode('ALB');
       const albTracks = Array.isArray(alb?.tracks) ? alb.tracks.slice(0, 60) : [];
-      const firstCover = albTracks[0]?.coverUrl || '';
-      await sql`
-        INSERT INTO albums (id, listener_id, name, description, cover_url, share_code, is_public)
-        VALUES (${albId}, ${listenerId}, ${albName}, '', ${String(firstCover).slice(0, 1000)}, ${shareCode}, TRUE)
-        ON CONFLICT (id) DO NOTHING
-      `;
+      const firstCover = String(albTracks[0]?.coverUrl || '').slice(0, 1000);
+      albumRowsToInsert.push({
+        id: albId,
+        name: albName,
+        description: sanitizeText(alb?.description, 240, ''),
+        cover_url: firstCover,
+        share_code: shareCode
+      });
       for (let i = 0; i < albTracks.length; i += 1) {
         const t = normalizeTrackPayload(albTracks[i]);
         if (!t) continue;
-        await sql`
-          INSERT INTO album_tracks (album_id, track_id, position, track_json)
-          VALUES (${albId}, ${t.id}, ${i}, ${JSON.stringify(t)}::jsonb)
-          ON CONFLICT (album_id, track_id) DO NOTHING
-        `;
+        albumTrackRowsToInsert.push({
+          album_id: albId,
+          track_id: t.id,
+          position: i,
+          track_json: t
+        });
       }
+    }
+    if (albumRowsToInsert.length > 0) {
+      await sql`
+        INSERT INTO albums (id, listener_id, name, description, cover_url, share_code, is_public)
+        SELECT
+          r.id,
+          ${listenerId},
+          r.name,
+          r.description,
+          r.cover_url,
+          r.share_code,
+          TRUE
+        FROM jsonb_to_recordset(${JSON.stringify(albumRowsToInsert)}::jsonb) AS r(
+          id TEXT,
+          name TEXT,
+          description TEXT,
+          cover_url TEXT,
+          share_code TEXT
+        )
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+    if (albumTrackRowsToInsert.length > 0) {
+      await sql`
+        INSERT INTO album_tracks (album_id, track_id, position, track_json)
+        SELECT
+          r.album_id,
+          r.track_id,
+          r.position,
+          r.track_json
+        FROM jsonb_to_recordset(${JSON.stringify(albumTrackRowsToInsert)}::jsonb) AS r(
+          album_id TEXT,
+          track_id TEXT,
+          position INT,
+          track_json JSONB
+        )
+        ON CONFLICT (album_id, track_id) DO NOTHING
+      `;
     }
     return null;
   }

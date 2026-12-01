@@ -92,7 +92,7 @@ function randomHex(byteCount: number): string {
 }
 
 function isQuotaOrServiceError(status: number): boolean {
-  return status === 402 || status === 429 || status === 503 || status >= 500;
+  return status === 402 || status === 429 || status === 503;
 }
 
 function normalizeTrackPayload(raw: unknown): Track | null {
@@ -467,6 +467,41 @@ function applyOptimisticMutation(
     });
   } else if (action === 'clear_search_history') {
     next.searchHistory = [];
+  } else if (action === 'sync_local_state') {
+    const incomingFavs = Array.isArray(payload.favorites) ? payload.favorites : [];
+    const existingFavIds = new Set(next.favorites.map((f) => f.id));
+    for (const raw of incomingFavs) {
+      const tr = normalizeTrackPayload(raw);
+      if (tr && !existingFavIds.has(tr.id)) {
+        existingFavIds.add(tr.id);
+        next.favorites.push({ ...tr, favoritedAt: Date.now() });
+      }
+    }
+    const incomingAlbums = Array.isArray(payload.albums) ? payload.albums : [];
+    const existingAlbIds = new Set(next.albums.map((a) => a.id));
+    for (const rawAlb of incomingAlbums) {
+      if (!rawAlb || typeof rawAlb !== 'object') continue;
+      const alb = rawAlb as Partial<UserPlaylist>;
+      const id = sanitizeId(alb.id, '', 96);
+      const name = sanitizeText(alb.name, 80);
+      if (!id || !name || existingAlbIds.has(id)) continue;
+      existingAlbIds.add(id);
+      const tracks = (Array.isArray(alb.tracks) ? alb.tracks : [])
+        .map(normalizeTrackPayload)
+        .filter((t): t is Track => Boolean(t))
+        .slice(0, 60);
+      next.albums.push({
+        id,
+        name,
+        description: sanitizeText(alb.description, 240, ''),
+        coverUrl: sanitizeText(alb.coverUrl, 1000, tracks[0]?.coverUrl || ''),
+        shareCode: sanitizeId(alb.shareCode, `ALB-${randomHex(3)}`, 24).toUpperCase(),
+        isPublic: alb.isPublic !== false,
+        tracks,
+        createdAt: Number(alb.createdAt) || Date.now(),
+        updatedAt: Date.now()
+      });
+    }
   }
 
   next.stats = recomputeStats(next);
@@ -533,7 +568,7 @@ function recordCloudBackoff(): void {
   }
 }
 
-function clearCloudBackoff(): void {
+export function clearCloudBackoff(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(CLOUD_BACKOFF_STORAGE_KEY);
@@ -707,6 +742,9 @@ export async function fetchNeonLibrary(
     return cached.snapshot;
   }
 
+  if (forceRefresh) {
+    clearCloudBackoff();
+  }
   if (Date.now() < readCloudBackoffUntil()) {
     return cached?.snapshot || null;
   }
@@ -787,7 +825,16 @@ export function mutateNeonLibrary(
     if (action === 'toggle_favorite') {
       const track = normalizeTrackPayload(payload.track);
       if (track) {
-        normalizedPayload.forceState = optimistic.favorites.some((f) => f.id === track.id);
+        normalizedPayload.track = track;
+        normalizedPayload.forceState =
+          typeof payload.forceState === 'boolean'
+            ? payload.forceState
+            : optimistic.favorites.some((f) => f.id === track.id);
+      }
+    } else if (action === 'add_to_album') {
+      const track = normalizeTrackPayload(payload.track);
+      if (track) {
+        normalizedPayload.track = track;
       }
     } else if (action === 'toggle_follow_artist') {
       const artistName = sanitizeText(payload.artistName, 120);
@@ -801,6 +848,28 @@ export function mutateNeonLibrary(
       if (createdShareCode) {
         normalizedPayload.shareCode = createdShareCode;
       }
+    } else if (action === 'sync_local_state') {
+      const rawFavs = Array.isArray(payload.favorites) ? payload.favorites : [];
+      normalizedPayload.favorites = rawFavs
+        .slice(0, 200)
+        .map(normalizeTrackPayload)
+        .filter((t): t is Track => Boolean(t));
+      const rawAlbums = Array.isArray(payload.albums) ? payload.albums : [];
+      normalizedPayload.albums = rawAlbums.slice(0, 30).map((alb) => {
+        const a = (alb || {}) as Partial<UserPlaylist>;
+        return {
+          id: sanitizeId(a.id, '', 96),
+          name: sanitizeText(a.name, 80),
+          description: sanitizeText(a.description, 240, ''),
+          coverUrl: sanitizeText(a.coverUrl, 1000, ''),
+          shareCode: sanitizeId(a.shareCode, '', 24).toUpperCase(),
+          isPublic: a.isPublic !== false,
+          tracks: (Array.isArray(a.tracks) ? a.tracks : [])
+            .slice(0, 60)
+            .map(normalizeTrackPayload)
+            .filter((t): t is Track => Boolean(t))
+        };
+      });
     }
 
     // Immediate cloud sync for structural album creation / login local-merge unless backed off

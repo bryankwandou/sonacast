@@ -63,6 +63,7 @@ import {
   type RecommendationState
 } from './services/recommendationEngine';
 import {
+  clearCloudBackoff,
   clearPendingCloudOps,
   cloneSharedAlbumToNeon,
   fetchListenerBlends,
@@ -734,18 +735,20 @@ export default function App() {
       if (snapshot && snapshot.connected) {
         if (syncLocalIfNeeded) {
           const local = recStateRef.current;
-          const missingFavs = local.likedTracks.some(
+          const missingFavs = local.likedTracks.filter(
             (lf) => !snapshot.favorites.some((cf) => cf.id === lf.id)
           );
-          const missingAlbums = local.playlists.some(
+          const missingAlbums = local.playlists.filter(
             (lp) => !snapshot.albums.some((ca) => ca.id === lp.id)
           );
-          if (missingFavs || missingAlbums) {
+          if (missingFavs.length > 0 || missingAlbums.length > 0) {
             const merged = await mutateNeonLibrary('sync_local_state', {
-              favorites: local.likedTracks,
-              albums: local.playlists
+              favorites: missingFavs,
+              albums: missingAlbums
             });
-            applyCloudSnapshot(merged || snapshot);
+            const finalSnap = merged || snapshot;
+            applyCloudSnapshot(finalSnap);
+            return finalSnap;
           } else {
             applyCloudSnapshot(snapshot);
           }
@@ -825,6 +828,7 @@ export default function App() {
       return;
     }
     setIsSyncingCloud(true);
+    clearCloudBackoff();
     try {
       const snap = await hydrateListenerData(targetId, hasPendingCloudOps(), true);
       if (snap?.connected) {
@@ -899,7 +903,7 @@ export default function App() {
           setAuthUser(authSession.user);
         }
 
-        const mergeKey = `sonacast_legacy_merge_v3_${activeListenerId}`;
+        const mergeKey = `sonacast_legacy_merge_v4_${activeListenerId}`;
         let needsLegacyMerge = false;
         try {
           needsLegacyMerge = window.localStorage.getItem(mergeKey) !== '1';
@@ -917,7 +921,7 @@ export default function App() {
             : null;
         if (snapshot?.connected) {
           lastCloudCheckAtRef.current = Date.now();
-          if (needsLegacyMerge) {
+          if (needsLegacyMerge && !hasPendingCloudOps()) {
             try {
               window.localStorage.setItem(mergeKey, '1');
             } catch {
@@ -2603,8 +2607,9 @@ export default function App() {
 
   const handleToggleLike = useCallback(
     (track: Track) => {
+      const wasLiked = recStateRef.current.likedTracks.some((t) => t.id === track.id);
       setRecState((prev) => recordTrackSignal(prev, track, 'toggleLike'));
-      void runCloudMutation('toggle_favorite', { track });
+      void runCloudMutation('toggle_favorite', { track, forceState: !wasLiked });
     },
     [runCloudMutation]
   );
