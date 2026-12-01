@@ -53,7 +53,8 @@ export function normalizeTrackPayload(track) {
     streamSource: track.streamSource || 'official-stream',
     sourceTag: track.sourceTag ? sanitizeText(track.sourceTag, 64) : undefined,
     genre: sanitizeText(track.genre, 64, 'Pop'),
-    lyrics: Array.isArray(track.lyrics) ? track.lyrics.slice(0, 200) : [],
+    // Strip heavy lyrics from Postgres blobs; lyrics are fetched & cached independently on playback
+    lyrics: [],
     artistSolanaAddress: sanitizeText(track.artistSolanaAddress, 80, ''),
     bpm: Math.max(40, Math.min(240, Math.round(Number(track.bpm) || 120)))
   };
@@ -300,11 +301,37 @@ export async function ensureListenerRow(sql, listenerId, displayName = 'Listener
   `;
 }
 
+export async function fetchLibraryRevision(sql, listenerId) {
+  const rows = await sql`
+    SELECT
+      (SELECT COUNT(*)::int FROM favorites WHERE listener_id = ${listenerId}) AS fav_count,
+      (SELECT COUNT(*)::int FROM albums WHERE listener_id = ${listenerId}) AS album_count,
+      (
+        SELECT COUNT(*)::int
+        FROM album_tracks at
+        INNER JOIN albums a ON a.id = at.album_id
+        WHERE a.listener_id = ${listenerId}
+      ) AS album_track_count,
+      (SELECT COUNT(*)::int FROM followed_artists WHERE listener_id = ${listenerId}) AS follow_count,
+      (SELECT COUNT(*)::int FROM play_history WHERE listener_id = ${listenerId}) AS play_count,
+      GREATEST(
+        COALESCE((SELECT FLOOR(EXTRACT(EPOCH FROM updated_at) * 1000)::bigint FROM listeners WHERE listener_id = ${listenerId} LIMIT 1), 0),
+        COALESCE((SELECT FLOOR(EXTRACT(EPOCH FROM MAX(created_at)) * 1000)::bigint FROM favorites WHERE listener_id = ${listenerId}), 0),
+        COALESCE((SELECT FLOOR(EXTRACT(EPOCH FROM MAX(updated_at)) * 1000)::bigint FROM albums WHERE listener_id = ${listenerId}), 0),
+        COALESCE((SELECT FLOOR(EXTRACT(EPOCH FROM MAX(added_at)) * 1000)::bigint FROM album_tracks at INNER JOIN albums a ON a.id = at.album_id WHERE a.listener_id = ${listenerId}), 0),
+        COALESCE((SELECT FLOOR(EXTRACT(EPOCH FROM MAX(created_at)) * 1000)::bigint FROM followed_artists WHERE listener_id = ${listenerId}), 0)
+      )::text AS max_epoch_ms
+  `;
+  const r = rows[0] || {};
+  return `f${Number(r.fav_count || 0)}:a${Number(r.album_count || 0)}:t${Number(r.album_track_count || 0)}:fl${Number(r.follow_count || 0)}:p${Number(r.play_count || 0)}:${String(r.max_epoch_ms || '0')}`;
+}
+
 export async function fetchLibrarySnapshot(sql, listenerId) {
   await ensureListenerRow(sql, listenerId);
 
-  const [profiles, favRows, albumRows, albumTrackRows, followRows, historyRows, statRows, searchRows] =
+  const [rev, profiles, favRows, albumRows, albumTrackRows, followRows, historyRows, statRows, searchRows] =
     await Promise.all([
+      fetchLibraryRevision(sql, listenerId),
       sql`
         SELECT listener_id, display_name, handle, bio, created_at, updated_at
         FROM listeners
@@ -366,7 +393,7 @@ export async function fetchLibrarySnapshot(sql, listenerId) {
   for (const row of albumTrackRows) {
     const list = tracksByAlbum.get(row.album_id) || [];
     if (row.track_json) {
-      list.push(row.track_json);
+      list.push({ ...row.track_json, lyrics: [] });
     }
     tracksByAlbum.set(row.album_id, list);
   }
@@ -397,6 +424,7 @@ export async function fetchLibrarySnapshot(sql, listenerId) {
     coverUrl: row.cover_url || row.track_json?.coverUrl || '',
     genre: row.genre || 'Pop',
     bpm: Number(row.bpm) || 120,
+    lyrics: [],
     note: row.note || '',
     pinned: Boolean(row.pinned),
     favoritedAt: new Date(row.created_at).getTime()
@@ -410,6 +438,7 @@ export async function fetchLibrarySnapshot(sql, listenerId) {
       recentHistory.push({
         ...row.track_json,
         id: row.track_id,
+        lyrics: [],
         playedAt: new Date(row.played_at).getTime()
       });
     }
@@ -465,6 +494,7 @@ export async function fetchLibrarySnapshot(sql, listenerId) {
   return {
     connected: true,
     database: 'neon-postgres',
+    rev,
     profile: {
       listenerId: prof.listener_id,
       displayName: prof.display_name,

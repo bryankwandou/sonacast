@@ -174,6 +174,18 @@ export interface LyricsLookupResult {
   matchedDuration?: number;
 }
 
+function setBoundedCache<K, V>(map: Map<K, V>, key: K, value: V, maxEntries: number): void {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  while (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+  map.set(key, value);
+}
+
 const LYRICS_CACHE_STORAGE_KEY = 'sonacast_lyrics_cache_v4';
 const memoryLyricsCache = new Map<string, LyricsLookupResult>();
 
@@ -203,7 +215,7 @@ function readCachedLyrics(key: string): LyricsLookupResult | null {
     const obj = JSON.parse(raw) as Record<string, LyricsLookupResult>;
     const hit = obj?.[key];
     if (hit && Array.isArray(hit.lyrics) && hit.lyrics.length > 0) {
-      memoryLyricsCache.set(key, hit);
+      setBoundedCache(memoryLyricsCache, key, hit, 50);
       return hit;
     }
   } catch {
@@ -214,7 +226,7 @@ function readCachedLyrics(key: string): LyricsLookupResult | null {
 
 function writeCachedLyrics(key: string, result: LyricsLookupResult): void {
   if (!result.found || result.lyrics.length === 0) return;
-  memoryLyricsCache.set(key, result);
+  setBoundedCache(memoryLyricsCache, key, result, 50);
   if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(LYRICS_CACHE_STORAGE_KEY);
@@ -905,7 +917,7 @@ function readMvCache(key: string) {
     >;
     const entry = parsed[key];
     if (entry?.youtubeId && Array.isArray(entry.candidates) && entry.candidates.length > 0) {
-      mvStreamCache.set(key, entry);
+      setBoundedCache(mvStreamCache, key, entry, 40);
       return entry;
     }
   } catch {
@@ -923,7 +935,7 @@ function writeMvCache(
     duration: number;
   }
 ) {
-  mvStreamCache.set(key, value);
+  setBoundedCache(mvStreamCache, key, value, 40);
   if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(MV_CACHE_STORAGE_KEY);
@@ -1461,7 +1473,7 @@ function readStreamCache(key: string): ResolvedFullStream | null {
     const parsed = JSON.parse(raw) as Record<string, { value: ResolvedFullStream; cachedAt: number }>;
     const entry = parsed?.[key];
     if (entry && now - entry.cachedAt < STREAM_CACHE_TTL_MS && entry.value?.youtubeId) {
-      streamMemoryCache.set(key, entry);
+      setBoundedCache(streamMemoryCache, key, entry, 80);
       return entry.value;
     }
   } catch {
@@ -1473,7 +1485,7 @@ function readStreamCache(key: string): ResolvedFullStream | null {
 function writeStreamCache(key: string, value: ResolvedFullStream) {
   const now = Date.now();
   const entry = { value, cachedAt: now };
-  streamMemoryCache.set(key, entry);
+  setBoundedCache(streamMemoryCache, key, entry, 80);
   try {
     const raw = localStorage.getItem(STREAM_CACHE_KEY);
     const parsed = raw
@@ -1904,11 +1916,7 @@ async function fetchCatalogApiSearch(query: string): Promise<CatalogSearchRespon
       items
     };
     if (key && items.length > 0) {
-      if (catalogApiSearchCache.size >= 80) {
-        const oldestKey = catalogApiSearchCache.keys().next().value;
-        if (oldestKey) catalogApiSearchCache.delete(oldestKey);
-      }
-      catalogApiSearchCache.set(key, { data, cachedAt: now });
+      setBoundedCache(catalogApiSearchCache, key, { data, cachedAt: now }, 40);
     }
     return data;
   } catch {
@@ -1980,11 +1988,7 @@ async function fetchItunesPopularByArtist(
     });
 
     const out = { matchedArtistName: exact.artistName || '', items: validTracks };
-    if (itunesArtistPopCache.size >= 80) {
-      const oldest = itunesArtistPopCache.keys().next().value;
-      if (oldest) itunesArtistPopCache.delete(oldest);
-    }
-    itunesArtistPopCache.set(cacheKey, { data: out, cachedAt: Date.now() });
+    setBoundedCache(itunesArtistPopCache, cacheKey, { data: out, cachedAt: Date.now() }, 40);
     return out;
   } catch {
     return { matchedArtistName: '', items: [] };
@@ -2019,11 +2023,7 @@ async function fetchItunesSongSearch(query: string, country: 'US' | 'ID' | 'JP' 
       );
     });
     if (filtered.length > 0) {
-      if (itunesSongSearchCache.size >= 100) {
-        const oldest = itunesSongSearchCache.keys().next().value;
-        if (oldest) itunesSongSearchCache.delete(oldest);
-      }
-      itunesSongSearchCache.set(cacheKey, { data: filtered, cachedAt: Date.now() });
+      setBoundedCache(itunesSongSearchCache, cacheKey, { data: filtered, cachedAt: Date.now() }, 50);
     }
     return filtered;
   } catch {
@@ -3743,7 +3743,7 @@ export async function fetchAlbumTracksOnline(
       },
       tracks: seedTracks
     };
-    albumTracksCache.set(album.id, finalResult);
+    setBoundedCache(albumTracksCache, album.id, finalResult, 25);
     return finalResult;
   }
 
@@ -3821,7 +3821,7 @@ export async function fetchAlbumTracksOnline(
         }));
         const tracks = mapItems(mapped, resolvedMeta);
         const result = { album: resolvedMeta, tracks };
-        albumTracksCache.set(album.id, result);
+        setBoundedCache(albumTracksCache, album.id, result, 25);
         return result;
       }
     }
@@ -3889,7 +3889,7 @@ export async function fetchAlbumTracksOnline(
         if (mapped.length > 0) {
           const tracks = mapItems(mapped, album);
           const result = { album, tracks };
-          albumTracksCache.set(album.id, result);
+          setBoundedCache(albumTracksCache, album.id, result, 25);
           return result;
         }
       }
@@ -3959,7 +3959,7 @@ export async function searchPlaylistsOnline(query: string): Promise<CatalogPlayl
     ...p,
     coverUrl: p.coverUrl || DEFAULT_FALLBACK_COVER
   }));
-  playlistSearchCache.set(cacheKey, mappedFallback);
+  setBoundedCache(playlistSearchCache, cacheKey, mappedFallback, 25);
   return mappedFallback;
 }
 
@@ -4051,7 +4051,7 @@ export async function fetchPlaylistTracksOnline(
       },
       tracks: spaced
     };
-    playlistTracksCache.set(playlist.id, finalResult);
+    setBoundedCache(playlistTracksCache, playlist.id, finalResult, 25);
     return finalResult;
   }
 
@@ -4068,7 +4068,7 @@ export async function fetchPlaylistTracksOnline(
       if (rawItems.length > 0) {
         const tracks = spacePlaylistArtistsCohesively(catalogItemsToTracks(rawItems));
         const result = { playlist, tracks };
-        playlistTracksCache.set(playlist.id, result);
+        setBoundedCache(playlistTracksCache, playlist.id, result, 25);
         return result;
       }
     } catch {
@@ -5874,11 +5874,7 @@ export async function searchTracksByLyricsOnline(lyricQuery: string): Promise<Ly
   }
 
   if (dedupedMatches.length > 0) {
-    if (lyricsSearchCache.size >= 40) {
-      const oldest = lyricsSearchCache.keys().next().value;
-      if (oldest) lyricsSearchCache.delete(oldest);
-    }
-    lyricsSearchCache.set(normSnippet, dedupedMatches);
+    setBoundedCache(lyricsSearchCache, normSnippet, dedupedMatches, 30);
   }
   return dedupedMatches;
 }
@@ -5989,7 +5985,7 @@ export async function fetchTrackCreditsOnline(
     // Graceful metadata fallback
   }
 
-  trackCreditsCache.set(cacheKey, baseCredits);
+  setBoundedCache(trackCreditsCache, cacheKey, baseCredits, 40);
   return baseCredits;
 }
 

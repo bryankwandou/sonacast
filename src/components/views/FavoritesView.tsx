@@ -17,6 +17,7 @@ import {
   Play,
   Plus,
   Radio,
+  RefreshCw,
   Search,
   Share2,
   Shuffle,
@@ -78,6 +79,8 @@ interface FavoritesViewProps {
   }) => { importedAlbums: number; importedFavorites: number };
   onClearHistory: () => void;
   onOpenBlend: () => void;
+  onForceSyncCloud?: () => Promise<void> | void;
+  isSyncingCloud?: boolean;
 }
 
 type HubSubTab = 'favorites' | 'albums' | 'artists' | 'stats';
@@ -109,7 +112,9 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   onCloneSharedAlbum,
   onImportLibrary,
   onClearHistory,
-  onOpenBlend
+  onOpenBlend,
+  onForceSyncCloud,
+  isSyncingCloud = false
 }) => {
   const { t } = useAppPreferences();
   const { popularCharts } = usePopularCharts();
@@ -309,6 +314,19 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onForceSyncCloud && (
+              <button
+                type="button"
+                data-testid="hub-sync-now-btn"
+                disabled={isSyncingCloud}
+                onClick={() => void onForceSyncCloud()}
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] hover:brightness-110 text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw size={14} className={isSyncingCloud ? 'animate-spin' : ''} />
+                <span>{isSyncingCloud ? 'Syncing...' : 'Sync Now'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -316,7 +334,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                 setBioDraft(profile.bio || '');
                 setEditingProfile((prev) => !prev);
               }}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <UserCog size={14} />
               <span>Edit Profile</span>
@@ -570,7 +588,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                 return (
                   <div
                     key={track.id}
-                    className={`p-3.5 rounded-xl border transition-colors ${
+                    className={`sc-cv-row p-3.5 rounded-xl border transition-colors ${
                       isSelected
                         ? 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
                         : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--border-medium)]'
@@ -599,6 +617,8 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         <img
                           src={track.coverUrl || DEFAULT_COVER_DATA_URI}
                           alt={track.title}
+                          loading="lazy"
+                          decoding="async"
                           onError={(e) => applyCoverFallback(e, track.title, track.artist)}
                           className="w-12 h-12 rounded-lg object-cover bg-[var(--bg-elevated)] shrink-0"
                         />

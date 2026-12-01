@@ -148,3 +148,23 @@
   transform-origin: bottom;
   animation: sonacastEqBounce 0.85s ease-in-out infinite;
 }
+
+/* 1 GB Low-RAM compositor & offscreen list virtualization optimizations */
+html[data-low-ram='true'] [class*='backdrop-blur'] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-low-ram='true'] * {
+  scroll-behavior: auto !important;
+}
+
+.sc-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+.sc-cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}

@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={() => handleSelectNav(item.id)}
                     data-nav-tab={item.id}
-                    className={`relative w-full flex items-center gap-2.5 px-3 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isActive
+                    className={`relative w-full flex items-center gap-2.5 px-3 ${isDrawer ? 'min-h-[44px]' : 'min-h-[38px]'} py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isActive
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-medium)] before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[var(--accent-emerald)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
                       }`}
@@ -167,7 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             data-testid="sidebar-liked-shortcut"
             onClick={() => handleSelectNav('favorites')}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
+            className={`w-full flex items-center gap-2.5 px-2.5 ${isDrawer ? 'min-h-[44px]' : 'py-1.5'} rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group`}
           >
             <span className="w-8 h-8 rounded-md bg-[var(--bg-elevated)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-text)] shrink-0">
               <Heart size={14} className="fill-current" />
@@ -197,7 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }
                   if (onCloseMobile) onCloseMobile();
                 }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
+                className={`w-full flex items-center gap-2.5 px-2.5 ${isDrawer ? 'min-h-[44px]' : 'py-1.5'} rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group`}
               >
                 {cover ? (
                   <img
@@ -291,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Smartphone size={13} className="text-[var(--accent-text)] shrink-0" />
             <span className="truncate">{t.downloadApk}</span>
           </span>
-          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">v2.2 APK</span>
+          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">v2.2.1 APK</span>
         </a>
       </div>
     </div>

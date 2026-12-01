@@ -278,7 +278,11 @@ export const ExpandedPlayerModal: React.FC<ExpandedPlayerModalProps> = ({
       data-testid="expanded-player-modal"
       className="fixed inset-0 z-50 bg-[var(--bg-app)]/98 backdrop-blur-2xl flex flex-col overflow-hidden transition-colors"
       style={{
-        backgroundImage: `radial-gradient(circle at 22% 20%, rgba(${accentRgb}, 0.25), transparent 56%), radial-gradient(circle at 82% 80%, rgba(${accentRgb}, 0.14), transparent 52%)`
+        backgroundImage: `radial-gradient(circle at 22% 20%, rgba(${accentRgb}, 0.25), transparent 56%), radial-gradient(circle at 82% 80%, rgba(${accentRgb}, 0.14), transparent 52%)`,
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)'
       }}
       role="dialog"
       aria-modal="true"

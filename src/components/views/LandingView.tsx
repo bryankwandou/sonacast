@@ -221,7 +221,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 data-testid="landing-auth-btn"
                 onClick={onOpenAuth}
                 aria-label={authUser ? authUser.displayName : t.authSignIn}
-                className="min-h-[36px] px-2.5 sm:px-3.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-medium)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-[38px] px-3 sm:px-3.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-medium)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <User size={13} className="text-[var(--accent-text)] shrink-0" />
                 <span className="hidden sm:inline max-w-[120px] truncate">
@@ -234,7 +234,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               type="button"
               data-testid="enter-app-btn"
               onClick={() => onEnterApp('discover')}
-              className="min-h-[36px] px-3.5 sm:px-5 rounded-full bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer shrink-0 whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-[38px] px-4 sm:px-5 rounded-full bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span className="sm:hidden">Player</span>
               <span className="hidden sm:inline">{t.enterPlayerCta}</span>
@@ -282,12 +282,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     onChange={(e) => setHeroSearchQuery(e.target.value)}
                     placeholder={t.searchPlaceholder}
                     aria-label={t.searchPlaceholder}
-                    className="w-full min-h-[42px] pl-10 pr-3 rounded-xl bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-dim)] focus:outline-none"
+                    className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-dim)] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 rounded-xl bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                  className="min-h-[44px] px-5 rounded-xl bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
                 >
                   <span>{t.navSearch}</span>
                   <ArrowRight size={13} />

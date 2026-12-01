@@ -1933,6 +1933,11 @@ export function loadRecommendationState(): RecommendationState {
   }
 }
 
+function compactTrackForStorage(tr: Track): Track {
+  if (!tr || !Array.isArray(tr.lyrics) || tr.lyrics.length === 0) return tr;
+  return { ...tr, lyrics: [] };
+}
+
 export function saveRecommendationState(state: RecommendationState): void {
   if (typeof window === 'undefined') return;
   try {
@@ -1940,9 +1945,12 @@ export function saveRecommendationState(state: RecommendationState): void {
       STORAGE_KEY,
       JSON.stringify({
         ...state,
-        likedTracks: state.likedTracks.slice(0, 200),
-        recentTracks: state.recentTracks.slice(0, 60),
-        playlists: state.playlists.slice(0, 30)
+        likedTracks: state.likedTracks.slice(0, 200).map(compactTrackForStorage),
+        recentTracks: state.recentTracks.slice(0, 60).map(compactTrackForStorage),
+        playlists: state.playlists.slice(0, 30).map((pl) => ({
+          ...pl,
+          tracks: Array.isArray(pl.tracks) ? pl.tracks.map(compactTrackForStorage) : []
+        }))
       })
     );
   } catch {
@@ -3183,21 +3191,33 @@ export function pickNextTrackPure(params: {
     ...recentTracks.slice(0, 5).map((t) => extractPrimaryArtist(t.artist))
   ];
 
+  const currentBase = normalizeBaseTitle(currentTrack.title);
   const pool = queue.filter((t) => t.id !== currentTrack.id);
   if (pool.length === 0) {
     return { nextTrack: currentTrack, consumedManual: false, shouldRestartCurrent: true };
   }
 
+  const distinctTitlePool = currentBase
+    ? pool.filter((t) => normalizeBaseTitle(t.title) !== currentBase)
+    : pool;
+  if (distinctTitlePool.length === 0) {
+    return { nextTrack: currentTrack, consumedManual: false, shouldRestartCurrent: true };
+  }
+  const candidatePool = distinctTitlePool;
+  const excludeCurrentTitleSet = currentBase ? new Set([currentBase]) : undefined;
+
   if (state.shuffle) {
-    let bestTrack = pool[0];
+    let bestTrack = candidatePool[0];
     let bestScore = -Infinity;
-    for (const cand of pool) {
+    for (const cand of candidatePool) {
       const s = scoreCandidateTrack(
         cand,
         currentTrack,
         { ids: recentIds, artists: recentArtists },
         state,
-        mood
+        mood,
+        Date.now(),
+        excludeCurrentTitleSet
       );
       if (s > bestScore) {
         bestScore = s;
@@ -3209,19 +3229,26 @@ export function pickNextTrackPure(params: {
 
   const currentIdx = queue.findIndex((t) => t.id === currentTrack.id);
   if (currentIdx >= 0 && currentIdx + 1 < queue.length) {
-    return { nextTrack: queue[currentIdx + 1], consumedManual: false, shouldRestartCurrent: false };
+    for (let idx = currentIdx + 1; idx < queue.length; idx++) {
+      const cand = queue[idx];
+      if (!cand || cand.id === currentTrack.id) continue;
+      if (currentBase && normalizeBaseTitle(cand.title) === currentBase) continue;
+      return { nextTrack: cand, consumedManual: false, shouldRestartCurrent: false };
+    }
   }
 
-  // End of linear queue: pick highest scored track so playback stays smooth & varied
-  let bestWrap = pool[0];
+  // End of linear queue (or only duplicate titles left): pick highest scored distinct-title track
+  let bestWrap = candidatePool[0];
   let bestScore = -Infinity;
-  for (const cand of pool) {
+  for (const cand of candidatePool) {
     const s = scoreCandidateTrack(
       cand,
       currentTrack,
       { ids: recentIds, artists: recentArtists },
       state,
-      mood
+      mood,
+      Date.now(),
+      excludeCurrentTitleSet
     );
     if (s > bestScore) {
       bestScore = s;

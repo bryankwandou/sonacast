@@ -45,7 +45,7 @@ interface TrackCardProps {
   onOpenArtist?: (artistName: string) => void;
 }
 
-export const TrackCard: React.FC<TrackCardProps> = ({
+export const TrackCard: React.FC<TrackCardProps> = React.memo(({
   track,
   isSelected,
   isPlaying = false,
@@ -100,7 +100,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           onSelect(track);
         }
       }}
-      className={`group relative z-0 text-left p-3 rounded-xl transition-colors flex flex-col gap-2.5 w-full cursor-pointer select-none ${isSelected
+      className={`sc-cv-auto group relative z-0 text-left p-3 rounded-xl transition-colors flex flex-col gap-2.5 w-full cursor-pointer select-none ${isSelected
         ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent-emerald)]'
         : 'bg-[var(--bg-tint)] hover:bg-[var(--bg-tint-hover)]'
         }`}
@@ -110,6 +110,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           src={track.coverUrl}
           alt={track.title}
           loading="lazy"
+          decoding="async"
           onError={(e) => applyCoverFallback(e, track.title, track.artist)}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
@@ -369,4 +370,4 @@ export const TrackCard: React.FC<TrackCardProps> = ({
         )}
     </div>
   );
-};
+});

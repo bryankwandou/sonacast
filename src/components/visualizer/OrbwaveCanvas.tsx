@@ -581,7 +581,12 @@ export const OrbwaveCanvas: React.FC<OrbwaveCanvasProps> = ({
         return;
       }
       const livePlaying = isPlayingRef.current || sharedAudioEngine.getIsPlaying();
-      const minIntervalMs = !livePlaying ? 50 : lowCpuModeRef.current ? 42 : 0;
+      const minIntervalMs = lowCpuModeRef.current ? 66 : 0;
+      if (!livePlaying) {
+        drawFrame(ts);
+        animId = 0;
+        return;
+      }
       if (minIntervalMs === 0 || ts - lastFrameTs >= minIntervalMs) {
         lastFrameTs = ts;
         drawFrame(ts);
@@ -589,13 +594,20 @@ export const OrbwaveCanvas: React.FC<OrbwaveCanvasProps> = ({
       animId = requestAnimationFrame(renderLoop);
     };
 
+    const kickLoop = () => {
+      if (!document.hidden && !animId) {
+        lastFrameTs = 0;
+        animId = requestAnimationFrame(renderLoop);
+      }
+    };
+
     const handleResize = () => {
       if (!canvas || !containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       const dpr = lowCpuModeRef.current
-        ? Math.min(window.devicePixelRatio || 1, 1.5)
-        : Math.min(window.devicePixelRatio || 1, 2);
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, 1.5);
       const targetW = Math.floor(rect.width * dpr);
       const targetH = Math.floor(rect.height * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -613,11 +625,14 @@ export const OrbwaveCanvas: React.FC<OrbwaveCanvasProps> = ({
           cancelAnimationFrame(animId);
           animId = 0;
         }
-      } else if (!animId) {
-        lastFrameTs = 0;
-        animId = requestAnimationFrame(renderLoop);
+      } else {
+        kickLoop();
       }
     };
+
+    const unsubAudioState = sharedAudioEngine.subscribeStateChange((playing) => {
+      if (playing) kickLoop();
+    });
 
     handleResize();
     window.addEventListener('resize', handleResize);
@@ -630,12 +645,11 @@ export const OrbwaveCanvas: React.FC<OrbwaveCanvasProps> = ({
       resizeObserver.observe(containerRef.current);
     }
 
-    if (!document.hidden) {
-      animId = requestAnimationFrame(renderLoop);
-    }
+    kickLoop();
 
     return () => {
       if (animId) cancelAnimationFrame(animId);
+      unsubAudioState();
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       resizeObserver?.disconnect();

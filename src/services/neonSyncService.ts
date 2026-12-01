@@ -19,12 +19,13 @@ const PENDING_OPS_STORAGE_KEY = 'sonacast_pending_cloud_ops_v1';
 const CLOUD_BACKOFF_STORAGE_KEY = 'sonacast_cloud_backoff_until_v1';
 const CLOUD_BACKOFF_STREAK_KEY = 'sonacast_cloud_backoff_streak_v1';
 
-// 7-day snapshot cache prevents repeated GET /api/library invocations on reloads
-const LIB_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// 45s revision-checked TTL keeps signed-in accounts synchronized across laptop & APK while costing ~80 bytes when unchanged
+const LIB_CACHE_TTL_MS = 45_000;
 const BLENDS_CACHE_TTL_MS = 60 * 60 * 1000;
-// 45s debounce window coalesces rapid edits into 1 single batch_ops request
-const CLOUD_FLUSH_DEBOUNCE_MS = 45_000;
+// 4s debounce window coalesces rapid edits into 1 single batch_ops POST without stalling cross-device updates
+const CLOUD_FLUSH_DEBOUNCE_MS = 4_000;
 const BACKOFF_LADDER_MS = [60_000, 180_000, 600_000, 1_800_000] as const;
+const SYNC_BROADCAST_CHANNEL = 'sonacast_sync_v1';
 
 // Ephemeral high-frequency events remain 100% browser-local (0 ms Vercel compute)
 const LOCAL_ONLY_ACTIONS = new Set([
@@ -39,6 +40,7 @@ interface CachedLibraryEntry {
   snapshot: CloudLibrarySnapshot;
   cachedAt: number;
   remoteSyncedAt: number;
+  rev?: string;
 }
 
 interface PendingCloudOp {
@@ -118,7 +120,8 @@ function normalizeTrackPayload(raw: unknown): Track | null {
     ...(obj.streamSource ? { streamSource: obj.streamSource } : {}),
     ...(obj.sourceTag ? { sourceTag: sanitizeText(obj.sourceTag, 64, '') } : {}),
     genre: sanitizeText(obj.genre, 64, 'Pop'),
-    lyrics: Array.isArray(obj.lyrics) ? obj.lyrics.slice(0, 200) : [],
+    // Strip heavy lyrics from cloud sync payloads so batch_ops stays compact (< 64 KB keepalive limit)
+    lyrics: [],
     artistSolanaAddress: sanitizeText(obj.artistSolanaAddress, 80, ''),
     bpm: Math.max(40, Math.min(260, Math.round(Number(obj.bpm) || 120)))
   };
@@ -231,6 +234,39 @@ function recomputeStats(snap: CloudLibrarySnapshot): ListeningStats {
   };
 }
 
+function notifyCrossTabSync(listenerId: string): void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  try {
+    const ch = new BroadcastChannel(SYNC_BROADCAST_CHANNEL);
+    ch.postMessage({ listenerId, updatedAt: Date.now() });
+    ch.close();
+  } catch {
+    // Ignore BroadcastChannel restrictions in sandboxed environments
+  }
+}
+
+export function subscribeCrossTabLibrarySync(onUpdate: (listenerId: string) => void): () => void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return () => {};
+  }
+  try {
+    const ch = new BroadcastChannel(SYNC_BROADCAST_CHANNEL);
+    const handler = (ev: MessageEvent<{ listenerId?: string }>) => {
+      const targetId = ev?.data?.listenerId;
+      if (targetId && typeof targetId === 'string') {
+        onUpdate(targetId);
+      }
+    };
+    ch.addEventListener('message', handler);
+    return () => {
+      ch.removeEventListener('message', handler);
+      ch.close();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 function readCachedLibrary(listenerId: string): CachedLibraryEntry | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -241,7 +277,8 @@ function readCachedLibrary(listenerId: string): CachedLibraryEntry | null {
     return {
       snapshot: parsed.snapshot,
       cachedAt: Number(parsed.cachedAt) || 0,
-      remoteSyncedAt: Number(parsed.remoteSyncedAt) || 0
+      remoteSyncedAt: Number(parsed.remoteSyncedAt) || 0,
+      rev: typeof parsed.rev === 'string' ? parsed.rev : parsed.snapshot.rev
     };
   } catch {
     return null;
@@ -251,15 +288,19 @@ function readCachedLibrary(listenerId: string): CachedLibraryEntry | null {
 function writeCachedLibrary(
   listenerId: string,
   snapshot: CloudLibrarySnapshot,
-  remoteSyncedAt?: number
+  remoteSyncedAt?: number,
+  rev?: string
 ): void {
   if (typeof window === 'undefined') return;
   try {
     const prev = readCachedLibrary(listenerId);
+    const nextRev = rev !== undefined ? rev : snapshot.rev ?? prev?.rev;
+    const compactSnap: CloudLibrarySnapshot = nextRev ? { ...snapshot, rev: nextRev } : snapshot;
     const entry: CachedLibraryEntry = {
-      snapshot,
+      snapshot: compactSnap,
       cachedAt: Date.now(),
-      remoteSyncedAt: remoteSyncedAt ?? prev?.remoteSyncedAt ?? 0
+      remoteSyncedAt: remoteSyncedAt ?? prev?.remoteSyncedAt ?? 0,
+      rev: nextRev
     };
     window.localStorage.setItem(`${LIB_CACHE_PREFIX}${listenerId}`, JSON.stringify(entry));
   } catch {
@@ -516,6 +557,10 @@ export function clearPendingCloudOps(): void {
   clearCloudBackoff();
 }
 
+export function hasPendingCloudOps(): boolean {
+  return pendingOpsMap.size > 0;
+}
+
 export async function flushPendingCloudOps(useKeepalive = false): Promise<boolean> {
   if (flushTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(flushTimer);
@@ -573,10 +618,12 @@ export async function flushPendingCloudOps(useKeepalive = false): Promise<boolea
               failedOps.push([item.key, item.op]);
             }
           } else {
+            const resp = (await res.json().catch(() => ({}))) as { rev?: string };
             const cached = readCachedLibrary(listenerId);
             if (cached) {
-              writeCachedLibrary(listenerId, cached.snapshot, Date.now());
+              writeCachedLibrary(listenerId, cached.snapshot, Date.now(), resp.rev || '');
             }
+            notifyCrossTabSync(listenerId);
           }
         } catch {
           allOk = false;
@@ -657,10 +704,17 @@ export async function fetchNeonLibrary(
     return cached?.snapshot || null;
   }
 
+  // Push any queued local mutations BEFORE pulling from Neon so offline/recent likes are never overwritten
+  if (pendingOpsMap.size > 0) {
+    await flushPendingCloudOps(false);
+  }
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 7000);
-    const res = await fetch(`/api/library?listenerId=${encodeURIComponent(cleanId)}`, {
+    const revParam =
+      !forceRefresh && cached?.rev ? `&rev=${encodeURIComponent(cached.rev)}` : '';
+    const res = await fetch(`/api/library?listenerId=${encodeURIComponent(cleanId)}${revParam}`, {
       credentials: 'include',
       signal: controller.signal
     });
@@ -672,6 +726,11 @@ export async function fetchNeonLibrary(
       return cached?.snapshot || null;
     }
     const data = (await res.json()) as CloudLibrarySnapshot;
+    if (data && data.connected && data.unchanged && cached?.snapshot) {
+      clearCloudBackoff();
+      writeCachedLibrary(cleanId, cached.snapshot, Date.now(), data.rev || cached.rev);
+      return cached.snapshot;
+    }
     if (data && data.connected) {
       clearCloudBackoff();
       // Preserve locally tracked play/search history alongside authoritative Neon favorites & albums
@@ -686,7 +745,8 @@ export async function fetchNeonLibrary(
                 : cached.snapshot.searchHistory
           }
         : data;
-      writeCachedLibrary(cleanId, merged, Date.now());
+      writeCachedLibrary(cleanId, merged, Date.now(), data.rev);
+      notifyCrossTabSync(cleanId);
       return merged;
     }
     return cached?.snapshot || null;
@@ -759,7 +819,8 @@ export function mutateNeonLibrary(
             const data = (await res.json()) as CloudLibrarySnapshot;
             if (data && data.connected) {
               clearCloudBackoff();
-              writeCachedLibrary(listenerId, data, Date.now());
+              writeCachedLibrary(listenerId, data, Date.now(), data.rev);
+              notifyCrossTabSync(listenerId);
               return data;
             }
           } else if (isQuotaOrServiceError(res.status)) {
@@ -994,15 +1055,28 @@ export async function fetchListenerBlends(
 }
 
 export async function fetchBlendByCode(code: string): Promise<BlendRoom | null> {
+  const cleanCode = code.trim().toUpperCase();
+  if (!cleanCode) return null;
+  const { listenerId } = getOrCreateListenerIdentity();
+  const localMatch = readLocalBlendsCache(listenerId)?.blends.find(
+    (b) => b.blendCode.toUpperCase() === cleanCode
+  );
+  if (Date.now() < readCloudBackoffUntil()) {
+    return localMatch || null;
+  }
   try {
-    const res = await fetch(`/api/blend?code=${encodeURIComponent(code.trim().toUpperCase())}`, {
+    const res = await fetch(`/api/blend?code=${encodeURIComponent(cleanCode)}`, {
       credentials: 'include'
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) recordCloudBackoff();
+      return localMatch || null;
+    }
     const data = (await res.json()) as { blend?: BlendRoom };
-    return data.blend || null;
+    clearCloudBackoff();
+    return data.blend || localMatch || null;
   } catch {
-    return null;
+    return localMatch || null;
   }
 }
 
@@ -1057,8 +1131,29 @@ export async function createBlendInNeon(params: {
 }
 
 export async function joinBlendInNeon(blendCode: string, tracks: Track[]): Promise<BlendRoom | null> {
+  const { listenerId, displayName } = getOrCreateListenerIdentity();
+  const cleanCode = blendCode.trim().toUpperCase();
+  if (!cleanCode) return null;
+
+  const localJoinFallback = () => {
+    const prev = readLocalBlendsCache(listenerId)?.blends || [];
+    const existing = prev.find((b) => b.blendCode.toUpperCase() === cleanCode);
+    if (existing) return existing;
+    const room = buildLocalBlendRoom({
+      listenerId,
+      displayName,
+      title: `Blend ${cleanCode}`,
+      tracks
+    });
+    writeLocalBlendsCache(listenerId, [room, ...prev].slice(0, 25));
+    return room;
+  };
+
+  if (!hasCloudSessionHint() || Date.now() < readCloudBackoffUntil()) {
+    return localJoinFallback();
+  }
+
   try {
-    const { listenerId, displayName } = getOrCreateListenerIdentity();
     const res = await fetch('/api/blend', {
       method: 'POST',
       credentials: 'include',
@@ -1067,18 +1162,26 @@ export async function joinBlendInNeon(blendCode: string, tracks: Track[]): Promi
         action: 'join_blend',
         listenerId,
         displayName,
-        blendCode: blendCode.trim().toUpperCase(),
+        blendCode: cleanCode,
         tracks
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) {
+        recordCloudBackoff();
+        return localJoinFallback();
+      }
+      return null;
+    }
     const data = (await res.json()) as { blend?: BlendRoom };
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(`${BLENDS_CACHE_PREFIX}${listenerId}`);
     }
+    clearCloudBackoff();
     return data.blend || null;
   } catch {
-    return null;
+    recordCloudBackoff();
+    return localJoinFallback();
   }
 }
 
@@ -1125,12 +1228,18 @@ export async function deleteBlendInNeon(blendCode: string): Promise<BlendRoom[] 
 }
 
 export async function fetchSharedAlbum(shareCode: string): Promise<UserPlaylist | null> {
+  const cleanCode = shareCode.trim().toUpperCase();
+  if (!cleanCode || Date.now() < readCloudBackoffUntil()) return null;
   try {
-    const res = await fetch(`/api/blend?albumCode=${encodeURIComponent(shareCode.trim().toUpperCase())}`, {
+    const res = await fetch(`/api/blend?albumCode=${encodeURIComponent(cleanCode)}`, {
       credentials: 'include'
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) recordCloudBackoff();
+      return null;
+    }
     const data = (await res.json()) as { album?: UserPlaylist };
+    clearCloudBackoff();
     return data.album || null;
   } catch {
     return null;

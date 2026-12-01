@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   ensureListenerRow,
   ensureSchema,
+  fetchLibraryRevision,
   fetchLibrarySnapshot,
   getSql,
   normalizeTrackPayload,
@@ -300,7 +301,7 @@ async function applySingleLibraryAction(sql, listenerId, action, body) {
   }
 
   if (action === 'sync_local_state') {
-    const localFavs = Array.isArray(body.favorites) ? body.favorites.slice(0, 60) : [];
+    const localFavs = Array.isArray(body.favorites) ? body.favorites.slice(0, 200) : [];
     for (const rawTrack of localFavs) {
       const track = normalizeTrackPayload(rawTrack);
       if (!track) continue;
@@ -315,7 +316,7 @@ async function applySingleLibraryAction(sql, listenerId, action, body) {
         ON CONFLICT (listener_id, track_id) DO NOTHING
       `;
     }
-    const localAlbums = Array.isArray(body.albums) ? body.albums.slice(0, 20) : [];
+    const localAlbums = Array.isArray(body.albums) ? body.albums.slice(0, 30) : [];
     for (const alb of localAlbums) {
       const albId = sanitizeId(alb?.id, '', 96);
       const albName = sanitizeText(alb?.name, 80);
@@ -368,6 +369,19 @@ export default async function handler(req, res) {
         res.status(400).json({ error: 'Missing listenerId' });
         return;
       }
+      const clientRev = sanitizeText(req.query?.rev, 120, '');
+      if (clientRev) {
+        const currentRev = await fetchLibraryRevision(sql, listenerId);
+        if (currentRev && currentRev === clientRev) {
+          res.status(200).json({
+            connected: true,
+            database: 'neon-postgres',
+            unchanged: true,
+            rev: currentRev
+          });
+          return;
+        }
+      }
       const snapshot = await fetchLibrarySnapshot(sql, listenerId);
       res.status(200).json(snapshot);
       return;
@@ -399,8 +413,12 @@ export default async function handler(req, res) {
           applied += 1;
         }
       }
+      if (applied > 0) {
+        await sql`UPDATE listeners SET updated_at = NOW() WHERE listener_id = ${listenerId}`;
+      }
       if (body.lightweight === true) {
-        res.status(200).json({ ok: true, connected: true, database: 'neon-postgres', lightweight: true, applied });
+        const rev = await fetchLibraryRevision(sql, listenerId);
+        res.status(200).json({ ok: true, connected: true, database: 'neon-postgres', lightweight: true, applied, rev });
         return;
       }
       const snapshot = await fetchLibrarySnapshot(sql, listenerId);
@@ -414,8 +432,11 @@ export default async function handler(req, res) {
       return;
     }
 
+    await sql`UPDATE listeners SET updated_at = NOW() WHERE listener_id = ${listenerId}`;
+
     if (body.lightweight === true) {
-      res.status(200).json({ ok: true, connected: true, database: 'neon-postgres', lightweight: true });
+      const rev = await fetchLibraryRevision(sql, listenerId);
+      res.status(200).json({ ok: true, connected: true, database: 'neon-postgres', lightweight: true, rev });
       return;
     }
 

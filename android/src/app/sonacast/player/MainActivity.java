@@ -22,6 +22,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity implements PlaybackForegroundService.MediaActionListener {
     private static final String SONACAST_ORIGIN = "https://sonacast-ten.vercel.app/";
+    private android.widget.FrameLayout rootContainer;
     private BackgroundAudioWebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile boolean latestIsPlaying = false;
@@ -112,7 +113,7 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
         webView.addJavascriptInterface(new SonacastBridge(), "SonacastAndroid");
         PlaybackForegroundService.setMediaActionListener(this);
 
-        android.widget.FrameLayout rootContainer = new android.widget.FrameLayout(this);
+        rootContainer = new android.widget.FrameLayout(this);
         rootContainer.setBackgroundColor(android.graphics.Color.parseColor("#08090D"));
         rootContainer.addView(
             webView,
@@ -124,6 +125,13 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
         rootContainer.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
             @Override
             public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode()) {
+                    v.setPadding(0, 0, 0, 0);
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        return android.view.WindowInsets.CONSUMED;
+                    }
+                    return insets.consumeSystemWindowInsets();
+                }
                 if (Build.VERSION.SDK_INT >= 30) {
                     android.graphics.Insets sys = insets.getInsets(
                         android.view.WindowInsets.Type.systemBars()
@@ -184,13 +192,26 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
     @Override
     protected void onPause() {
         super.onPause();
+        CookieManager.getInstance().flush();
         reinforceBackgroundPlayback();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        CookieManager.getInstance().flush();
         reinforceBackgroundPlayback();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(
+        boolean isInPictureInPictureMode,
+        android.content.res.Configuration newConfig
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (rootContainer != null) {
+            rootContainer.requestApplyInsets();
+        }
     }
 
     @Override
@@ -198,11 +219,15 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
         super.onResume();
         inBackground = false;
         mainHandler.removeCallbacks(bgResumeKickRunnable);
+        if (rootContainer != null) {
+            rootContainer.requestApplyInsets();
+        }
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
             webView.evaluateJavascript(
-                "window.__sonacastAndroidBackgroundState && window.__sonacastAndroidBackgroundState(false);",
+                "window.__sonacastAndroidBackgroundState && window.__sonacastAndroidBackgroundState(false);"
+                + "window.__sonacastAndroidResumeSync && window.__sonacastAndroidResumeSync();",
                 null
             );
         }

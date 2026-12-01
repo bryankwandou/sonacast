@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type {
   BlendRoom,
   CatalogAlbum,
@@ -55,6 +55,7 @@ import {
   getMoodSearchQuery,
   getMoodSeedQueries,
   loadRecommendationState,
+  normalizeBaseTitle,
   pickNextTrackPure,
   recordTrackSignal,
   saveRecommendationState,
@@ -68,10 +69,12 @@ import {
   fetchNeonLibrary,
   flushPendingCloudOps,
   getOrCreateListenerIdentity,
+  hasPendingCloudOps,
   mutateNeonLibrary,
   rotateGuestListenerIdentity,
   saveListenerDisplayName,
-  setAuthenticatedListenerIdentity
+  setAuthenticatedListenerIdentity,
+  subscribeCrossTabLibrarySync
 } from './services/neonSyncService';
 import {
   DEFAULT_UNAUTHENTICATED_SESSION,
@@ -86,13 +89,11 @@ import { MoodStrip } from './components/common/MoodStrip';
 import { Sidebar } from './components/layout/Sidebar';
 import { RightSidebar } from './components/layout/RightSidebar';
 import { BottomPlayerBar } from './components/layout/BottomPlayerBar';
-import { ExpandedPlayerModal } from './components/player/ExpandedPlayerModal';
 import {
   FloatingMiniPlayer,
   openDesktopPipWindow,
   type DesktopPipController
 } from './components/player/FloatingMiniPlayer';
-
 import { VinylCover } from './components/player/VinylCover';
 import { VideoPlayer } from './components/player/VideoPlayer';
 import { OrbwaveCanvas } from './components/visualizer/OrbwaveCanvas';
@@ -107,25 +108,65 @@ import {
   saveTrackOffline
 } from './services/offlineCacheService';
 import { LandingView } from './components/views/LandingView';
-import { DiscoverView } from './components/views/DiscoverView';
-import { VibeFeedView } from './components/views/VibeFeedView';
-import { FavoritesView } from './components/views/FavoritesView';
-import { BlendView } from './components/views/BlendView';
-import { MusicView } from './components/views/MusicView';
-import { SearchView } from './components/views/SearchView';
-import { RadioView } from './components/views/RadioView';
-import { PodcastsView } from './components/views/PodcastsView';
-import { VisualizerStudioView } from './components/views/VisualizerStudioView';
-import { ProofOfStreamView } from './components/rewards/ProofOfStreamView';
 
-import { AddToAlbumModal } from './components/modals/AddToAlbumModal';
-import { ArtistSpotlightModal } from './components/modals/ArtistSpotlightModal';
-import { AuthModal } from './components/auth/AuthModal';
-import { LyricCardModal } from './components/modals/LyricCardModal';
-import { ShortcutsModal } from './components/modals/ShortcutsModal';
-import { SettingsModal } from './components/modals/SettingsModal';
-import { SolanaWalletModal } from './components/web3/SolanaWalletModal';
-import { PitchDeckModal } from './components/pitch/PitchDeckModal';
+const DiscoverView = lazy(() =>
+  import('./components/views/DiscoverView').then((m) => ({ default: m.DiscoverView }))
+);
+const VibeFeedView = lazy(() =>
+  import('./components/views/VibeFeedView').then((m) => ({ default: m.VibeFeedView }))
+);
+const FavoritesView = lazy(() =>
+  import('./components/views/FavoritesView').then((m) => ({ default: m.FavoritesView }))
+);
+const BlendView = lazy(() =>
+  import('./components/views/BlendView').then((m) => ({ default: m.BlendView }))
+);
+const MusicView = lazy(() =>
+  import('./components/views/MusicView').then((m) => ({ default: m.MusicView }))
+);
+const SearchView = lazy(() =>
+  import('./components/views/SearchView').then((m) => ({ default: m.SearchView }))
+);
+const RadioView = lazy(() =>
+  import('./components/views/RadioView').then((m) => ({ default: m.RadioView }))
+);
+const PodcastsView = lazy(() =>
+  import('./components/views/PodcastsView').then((m) => ({ default: m.PodcastsView }))
+);
+const VisualizerStudioView = lazy(() =>
+  import('./components/views/VisualizerStudioView').then((m) => ({ default: m.VisualizerStudioView }))
+);
+const ProofOfStreamView = lazy(() =>
+  import('./components/rewards/ProofOfStreamView').then((m) => ({ default: m.ProofOfStreamView }))
+);
+
+const ExpandedPlayerModal = lazy(() =>
+  import('./components/player/ExpandedPlayerModal').then((m) => ({ default: m.ExpandedPlayerModal }))
+);
+const AddToAlbumModal = lazy(() =>
+  import('./components/modals/AddToAlbumModal').then((m) => ({ default: m.AddToAlbumModal }))
+);
+const ArtistSpotlightModal = lazy(() =>
+  import('./components/modals/ArtistSpotlightModal').then((m) => ({ default: m.ArtistSpotlightModal }))
+);
+const AuthModal = lazy(() =>
+  import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const LyricCardModal = lazy(() =>
+  import('./components/modals/LyricCardModal').then((m) => ({ default: m.LyricCardModal }))
+);
+const ShortcutsModal = lazy(() =>
+  import('./components/modals/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const SolanaWalletModal = lazy(() =>
+  import('./components/web3/SolanaWalletModal').then((m) => ({ default: m.SolanaWalletModal }))
+);
+const PitchDeckModal = lazy(() =>
+  import('./components/pitch/PitchDeckModal').then((m) => ({ default: m.PitchDeckModal }))
+);
 import { getPrimaryArtistName } from './utils/coverColor';
 import { applyCoverFallback, DEFAULT_COVER_DATA_URI } from './utils/coverFallback';
 import { parseTabFromUrl, syncUrlForTab } from './utils/routes';
@@ -329,14 +370,24 @@ export default function App() {
     };
   }, [isTopSearchFocused, topSearchInput]);
 
-  // 24/7 Low-CPU / Battery Saver, Floating Mini Icon & Desktop PiP
+  // 24/7 Low-CPU / 1 GB Low-RAM auto-detection, Floating Mini Icon & Desktop PiP
   const [lowCpuMode, setLowCpuMode] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('sonacast_low_cpu_mode') === 'true';
+      const saved = localStorage.getItem('sonacast_low_cpu_mode');
+      if (saved !== null) return saved === 'true';
+      if (typeof navigator !== 'undefined') {
+        const navMem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+        const cores = navigator.hardwareConcurrency;
+        if ((typeof navMem === 'number' && navMem <= 2) || (typeof cores === 'number' && cores <= 2)) {
+          return true;
+        }
+      }
+      return false;
     } catch {
       return false;
     }
   });
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [isFloatingMinimized, setIsFloatingMinimized] = useState(false);
   const [isDesktopPipOpen, setIsDesktopPipOpen] = useState(false);
   const pipControllerRef = useRef<DesktopPipController | null>(null);
@@ -517,10 +568,31 @@ export default function App() {
   const loadedTrackIdRef = useRef<string | null>(null);
   const isRefillingRadioRef = useRef(false);
   const refillRequestIdRef = useRef(0);
+  const inFlightRefillRef = useRef<{ seedId: string; promise: Promise<void> } | null>(null);
   const preResolvedIdsRef = useRef<Set<string>>(new Set());
   const discoveredPoolRef = useRef<Map<string, Track>>(new Map());
   const autoRetryCountRef = useRef(0);
   const lastErrAutoSkipAtRef = useRef(0);
+  const lowCpuModeRef = useRef(lowCpuMode);
+  const isExpandedPlayerOpenRef = useRef(isExpandedPlayerOpen);
+  const lastTimeCommitMsRef = useRef(0);
+  const lastCommittedSecRef = useRef(-1);
+
+  const rememberDiscoveredTrack = useCallback((tr: Track | null | undefined) => {
+    if (!tr || !tr.id) return;
+    const pool = discoveredPoolRef.current;
+    const maxCap = lowCpuModeRef.current ? 120 : 240;
+    if (pool.has(tr.id)) {
+      pool.delete(tr.id);
+    }
+    while (pool.size >= maxCap) {
+      const oldestKey = pool.keys().next().value;
+      if (!oldestKey) break;
+      pool.delete(oldestKey);
+    }
+    const compact = Array.isArray(tr.lyrics) && tr.lyrics.length > 0 ? { ...tr, lyrics: [] } : tr;
+    pool.set(tr.id, compact);
+  }, []);
 
   const currentTrackRef = useRef(currentTrack);
   const currentTimeRef = useRef(currentTime);
@@ -543,6 +615,8 @@ export default function App() {
     playHistoryRef.current = playHistory;
     playbackContextRef.current = playbackContext;
     autoplayEnabledRef.current = autoplayEnabled;
+    lowCpuModeRef.current = lowCpuMode;
+    isExpandedPlayerOpenRef.current = isExpandedPlayerOpen;
   }, [
     currentTrack,
     currentTime,
@@ -552,7 +626,9 @@ export default function App() {
     activeMood,
     playHistory,
     playbackContext,
-    autoplayEnabled
+    autoplayEnabled,
+    lowCpuMode,
+    isExpandedPlayerOpen
   ]);
 
   // Apply persisted Audio DSP (Equalizer, Speed, Crossfade)
@@ -736,6 +812,49 @@ export default function App() {
     });
   }, []);
 
+  const handleForceSyncCloud = useCallback(async () => {
+    const targetId = authUserRef.current?.listenerId || getOrCreateListenerIdentity().listenerId;
+    if (!targetId || !hasCloudSessionHint()) {
+      showToast('Sign in first to sync favorites across laptop & APK.', 'warning');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsSyncingCloud(true);
+    try {
+      const snap = await hydrateListenerData(targetId, hasPendingCloudOps(), true);
+      if (snap?.connected) {
+        showToast(
+          `Synced ${snap.favorites.length} liked songs & ${snap.albums.length} albums from Cloud`,
+          'success'
+        );
+      } else {
+        showToast('Cloud temporarily busy; local library remains active.', 'warning');
+      }
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  }, [hydrateListenerData, showToast]);
+
+  const lastCloudCheckAtRef = useRef(0);
+  const syncCloudIfStale = useCallback(
+    async (forcePull = false) => {
+      if (!authUserRef.current && !hasCloudSessionHint()) return;
+      const now = Date.now();
+      if (!forcePull && now - lastCloudCheckAtRef.current < 30_000) return;
+      lastCloudCheckAtRef.current = now;
+      const targetId = authUserRef.current?.listenerId || getOrCreateListenerIdentity().listenerId;
+      await hydrateListenerData(targetId, hasPendingCloudOps(), forcePull);
+    },
+    [hydrateListenerData]
+  );
+
+  // Also check Neon rev when user opens Favorites & Albums so laptop & APK always match
+  useEffect(() => {
+    if (currentTab === 'favorites') {
+      void syncCloudIfStale(false);
+    }
+  }, [currentTab, syncCloudIfStale]);
+
   // Hydrate Neon Auth session, Postgres library, blends, and share deep-links (?blend= / ?album=)
   useEffect(() => {
     let cancelled = false;
@@ -765,10 +884,32 @@ export default function App() {
           setAuthUser(authSession.user);
         }
 
+        const mergeKey = `sonacast_legacy_merge_v3_${activeListenerId}`;
+        let needsLegacyMerge = false;
+        try {
+          needsLegacyMerge = window.localStorage.getItem(mergeKey) !== '1';
+        } catch {
+          needsLegacyMerge = false;
+        }
+
         const snapshot =
           authSession.authenticated || albumParam
-            ? await hydrateListenerData(activeListenerId, true)
+            ? await hydrateListenerData(
+                activeListenerId,
+                needsLegacyMerge || hasPendingCloudOps(),
+                true
+              )
             : null;
+        if (snapshot?.connected) {
+          lastCloudCheckAtRef.current = Date.now();
+          if (needsLegacyMerge) {
+            try {
+              window.localStorage.setItem(mergeKey, '1');
+            } catch {
+              // ignore storage errors
+            }
+          }
+        }
         if (cancelled) return;
 
         if (snapshot && snapshot.connected && albumParam) {
@@ -815,19 +956,48 @@ export default function App() {
         if (!cancelled) setOfflineAudioKeys(keys);
       });
     };
-    const handleOnlineChange = () => setIsOnline(navigator.onLine);
+    const handleOnlineChange = () => {
+      setIsOnline(navigator.onLine);
+      if (navigator.onLine) {
+        void syncCloudIfStale(true);
+      }
+    };
+    const handleVisibleSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
+        void syncCloudIfStale(false);
+      }
+    };
+    const unsubCrossTab = subscribeCrossTabLibrarySync((updatedListenerId) => {
+      const activeId = authUserRef.current?.listenerId || initialIdentity.listenerId;
+      if (updatedListenerId === activeId) {
+        void hydrateListenerData(activeId, false, false);
+      }
+    });
+    if (typeof window !== 'undefined') {
+      (
+        window as unknown as { __sonacastAndroidResumeSync?: () => void }
+      ).__sonacastAndroidResumeSync = () => {
+        void syncCloudIfStale(true);
+      };
+    }
+
     refreshOfflineKeys();
     window.addEventListener('sonacast-offline-changed', refreshOfflineKeys);
     window.addEventListener('online', handleOnlineChange);
     window.addEventListener('offline', handleOnlineChange);
+    window.addEventListener('focus', handleVisibleSync);
+    document.addEventListener('visibilitychange', handleVisibleSync);
 
     return () => {
       cancelled = true;
+      unsubCrossTab();
       window.removeEventListener('sonacast-offline-changed', refreshOfflineKeys);
       window.removeEventListener('online', handleOnlineChange);
       window.removeEventListener('offline', handleOnlineChange);
+      window.removeEventListener('focus', handleVisibleSync);
+      document.removeEventListener('visibilitychange', handleVisibleSync);
     };
-  }, [initialIdentity.listenerId, applyCloudSnapshot, hydrateListenerData]);
+  }, [initialIdentity.listenerId, applyCloudSnapshot, hydrateListenerData, syncCloudIfStale]);
 
   // Persistent YouTube host and layout target slots
   const ytHostRef = useRef<HTMLDivElement | null>(null);
@@ -840,7 +1010,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const unsubTime = sharedAudioEngine.subscribeTimeUpdate((t) => setCurrentTime(t));
+    const unsubTime = sharedAudioEngine.subscribeTimeUpdate((t) => {
+      currentTimeRef.current = t;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const now = performance.now();
+      const needsSmoothLyrics =
+        isStageVisibleRef.current ||
+        isExpandedPlayerOpenRef.current ||
+        Boolean(pipControllerRef.current?.isOpen());
+      if (!needsSmoothLyrics) {
+        const sec = Math.floor(t);
+        if (sec === lastCommittedSecRef.current) return;
+        lastCommittedSecRef.current = sec;
+        lastTimeCommitMsRef.current = now;
+        setCurrentTime(sec);
+        return;
+      }
+      const minGapMs = lowCpuModeRef.current ? 450 : 220;
+      if (now - lastTimeCommitMsRef.current < minGapMs) return;
+      lastTimeCommitMsRef.current = now;
+      lastCommittedSecRef.current = Math.floor(t);
+      setCurrentTime(t);
+    });
     const unsubVid = sharedAudioEngine.subscribeVideoIdChange((vid) => setActiveYtVideoId(vid));
     const unsubYtVis = sharedAudioEngine.subscribeYouTubeVisualReady((ready) =>
       setIsYtVisualReady(ready)
@@ -1071,29 +1262,34 @@ export default function App() {
     resolvingVideoTrackId
   ]);
 
-  // Periodically check active Solana cluster balance & sync wallet switches (throttled when idle/hidden)
+  // Check Solana balance lazily ONLY when user opens Wallet modal or visits Proof-of-Stream tab (saves RAM & idle timers)
   useEffect(() => {
+    const unsub = solanaService.subscribe(() => {
+      setWalletCluster(solanaService.getCluster());
+      setWalletBalanceSol(solanaService.getCachedBalance());
+    });
+    if (!isWalletModalOpen && currentTab !== 'proofOfStream') {
+      return () => {
+        unsub();
+      };
+    }
     const checkBal = async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       setWalletCluster(solanaService.getCluster());
       const bal = await solanaService.fetchBalance();
       setWalletBalanceSol(bal);
     };
-    checkBal();
-    const unsub = solanaService.subscribe(() => {
-      setWalletCluster(solanaService.getCluster());
-      setWalletBalanceSol(solanaService.getCachedBalance());
-    });
+    void checkBal();
     const interval = setInterval(() => {
       if (!lowCpuMode) {
-        checkBal();
+        void checkBal();
       }
     }, 60000);
     return () => {
       unsub();
       clearInterval(interval);
     };
-  }, [lowCpuMode]);
+  }, [lowCpuMode, isWalletModalOpen, currentTab]);
 
   const buildAutoSimilarContext = useCallback((track: Track): PlaybackContextInfo => {
     const tier = classifyTrackTier(track);
@@ -1133,76 +1329,97 @@ export default function App() {
 
     const reqId = ++refillRequestIdRef.current;
     isRefillingRadioRef.current = true;
-    try {
-      const queries = getClassMatchedSeedQueries(seedTrack, activeMoodRef.current, 4);
-      const batches = await Promise.allSettled(queries.map((q) => searchTracksOnline(q)));
-      if (reqId !== refillRequestIdRef.current) return;
-      if (force && currentTrackRef.current.id !== seedTrack.id) return;
-      const pooled: Track[] = [];
-      for (const b of batches) {
-        if (b.status === 'fulfilled' && Array.isArray(b.value)) {
-          for (const tr of b.value) {
-            if (tr && tr.id) {
-              discoveredPoolRef.current.set(tr.id, tr);
-              pooled.push(tr);
+    let promise: Promise<void> | null = null;
+    promise = (async () => {
+      try {
+        const queries = getClassMatchedSeedQueries(seedTrack, activeMoodRef.current, 4);
+        const batches = await Promise.allSettled(queries.map((q) => searchTracksOnline(q)));
+        if (reqId !== refillRequestIdRef.current) return;
+        if (currentTrackRef.current.id !== seedTrack.id) return;
+        const pooled: Track[] = [];
+        for (const b of batches) {
+          if (b.status === 'fulfilled' && Array.isArray(b.value)) {
+            for (const tr of b.value) {
+              if (tr && tr.id) {
+                rememberDiscoveredTrack(tr);
+                pooled.push(tr);
+              }
             }
           }
         }
-      }
-      const localSeedPool = gatherLocalCandidatePool(seedTrack.id);
-      const combinedPool = [...pooled, ...localSeedPool];
-      if (combinedPool.length === 0) return;
+        const localSeedPool = gatherLocalCandidatePool(seedTrack.id);
+        const combinedPool = [...pooled, ...localSeedPool];
+        if (combinedPool.length === 0) return;
 
-      const candidatePool = selectCohesiveCandidatePool(seedTrack, combinedPool, 4);
+        const candidatePool = selectCohesiveCandidatePool(seedTrack, combinedPool, 4);
 
-      setQueue((prev) => {
-        if (reqId !== refillRequestIdRef.current) return prev;
-        const activeId = currentTrackRef.current.id;
-        if (force && activeId !== seedTrack.id) return prev;
-        const activeIdx = prev.findIndex((p) => p.id === activeId);
-        // Only trim old tail when fresh cohesive replacement pool is substantial (>= 8 tracks), preventing 2-track queue truncation
-        const preservedHead =
-          force && activeIdx >= 0 ? prev.slice(0, activeIdx + 1) : prev;
-        const headIds = new Set(preservedHead.map((p) => p.id));
-        const freshCandidates = candidatePool.filter((c) => c && c.id && !headIds.has(c.id));
-        const rankedFresh = buildSmartQueueFromPool(
-          seedTrack,
-          freshCandidates,
-          recStateRef.current.recentTracks,
-          recStateRef.current,
-          activeMoodRef.current,
-          20
-        );
-        if (rankedFresh.length < 8 && force && activeIdx >= 0 && prev.length > activeIdx + 1) {
-          const rawTail = prev.slice(activeIdx + 1).filter(
-            (t) => t && t.id && !rankedFresh.some((r) => r.id === t.id) && !headIds.has(t.id)
+        setQueue((prev) => {
+          if (reqId !== refillRequestIdRef.current) return prev;
+          const activeId = currentTrackRef.current.id;
+          if (activeId !== seedTrack.id) return prev;
+          const activeIdx = prev.findIndex((p) => p.id === activeId);
+          // Only trim old tail when fresh cohesive replacement pool is substantial (>= 8 tracks), preventing 2-track queue truncation
+          const preservedHead =
+            force && activeIdx >= 0 ? prev.slice(0, activeIdx + 1) : prev;
+          const headIds = new Set(preservedHead.map((p) => p.id));
+          const headBaseTitles = new Set(
+            preservedHead.map((p) => normalizeBaseTitle(p.title)).filter(Boolean)
           );
-          const fallbackTail = selectCohesiveCandidatePool(seedTrack, rawTail, 1);
-          const rankedTail = buildSmartQueueFromPool(
+          const freshCandidates = candidatePool.filter((c) => {
+            if (!c || !c.id || headIds.has(c.id)) return false;
+            const base = normalizeBaseTitle(c.title);
+            return !base || !headBaseTitles.has(base);
+          });
+          const rankedFresh = buildSmartQueueFromPool(
             seedTrack,
-            fallbackTail,
+            freshCandidates,
             recStateRef.current.recentTracks,
             recStateRef.current,
             activeMoodRef.current,
-            12
+            20
           );
-          const merged = [...preservedHead, ...rankedFresh, ...rankedTail].slice(-50);
+          if (rankedFresh.length < 8 && force && activeIdx >= 0 && prev.length > activeIdx + 1) {
+            const rankedIds = new Set(rankedFresh.map((r) => r.id));
+            const rankedBases = new Set(
+              rankedFresh.map((r) => normalizeBaseTitle(r.title)).filter(Boolean)
+            );
+            const rawTail = prev.slice(activeIdx + 1).filter((t) => {
+              if (!t || !t.id || rankedIds.has(t.id) || headIds.has(t.id)) return false;
+              const base = normalizeBaseTitle(t.title);
+              return !base || (!headBaseTitles.has(base) && !rankedBases.has(base));
+            });
+            const fallbackTail = selectCohesiveCandidatePool(seedTrack, rawTail, 1);
+            const rankedTail = buildSmartQueueFromPool(
+              seedTrack,
+              fallbackTail,
+              recStateRef.current.recentTracks,
+              recStateRef.current,
+              activeMoodRef.current,
+              12
+            );
+            const merged = [...preservedHead, ...rankedFresh, ...rankedTail].slice(-50);
+            queueRef.current = merged;
+            return merged;
+          }
+          if (rankedFresh.length === 0) return prev;
+          const merged = [...preservedHead, ...rankedFresh].slice(-50);
           queueRef.current = merged;
           return merged;
+        });
+      } catch {
+        // Quiet background radio refill
+      } finally {
+        if (reqId === refillRequestIdRef.current) {
+          isRefillingRadioRef.current = false;
         }
-        if (rankedFresh.length === 0) return prev;
-        const merged = [...preservedHead, ...rankedFresh].slice(-50);
-        queueRef.current = merged;
-        return merged;
-      });
-    } catch {
-      // Quiet background radio refill
-    } finally {
-      if (reqId === refillRequestIdRef.current) {
-        isRefillingRadioRef.current = false;
+        if (inFlightRefillRef.current?.promise === promise) {
+          inFlightRefillRef.current = null;
+        }
       }
-    }
-  }, [gatherLocalCandidatePool]);
+    })();
+    inFlightRefillRef.current = { seedId: seedTrack.id, promise };
+    await promise;
+  }, [gatherLocalCandidatePool, rememberDiscoveredTrack]);
 
   const handleUpdateTrackLyrics = (lyrics: LyricLine[], targetTrackId?: string) => {
     setCurrentTrack((prev) => {
@@ -1501,7 +1718,7 @@ export default function App() {
       resolvingTrackIdRef.current = null;
       setResolvingTrackId(null);
       loadedTrackIdRef.current = track.id;
-      discoveredPoolRef.current.set(track.id, track);
+      rememberDiscoveredTrack(track);
       if (!options?.fromEnded) {
         autoRetryCountRef.current = 0;
       }
@@ -1889,7 +2106,7 @@ export default function App() {
           setResolvingTrackId(null);
         }
       }
-    }, [activateMusicVideoForTrack, buildAutoSimilarContext, gatherLocalCandidatePool, refillRadioQueueIfNeeded, resolveLyricsForTrack]);
+    }, [activateMusicVideoForTrack, buildAutoSimilarContext, gatherLocalCandidatePool, refillRadioQueueIfNeeded, rememberDiscoveredTrack, resolveLyricsForTrack]);
 
   // Resolve shared track deep-links (/track?id=...&title=...&artist=... or legacy /?track=...)
   // directly into the full Now Playing view with pre-warmed stream, lyrics, and cohesive queue.
@@ -2187,9 +2404,18 @@ export default function App() {
         return;
       }
 
-      if (recStateRef.current.repeatMode === 'off') {
+      if (recStateRef.current.repeatMode === 'off' || queueRef.current.length <= 1) {
         const curIdx = queueRef.current.findIndex((t) => t.id === currentTrackRef.current.id);
-        const atQueueEnd = curIdx === queueRef.current.length - 1 || curIdx === -1;
+        const seedBase = normalizeBaseTitle(currentTrackRef.current.title);
+        const hasDistinctAhead =
+          curIdx >= 0 &&
+          queueRef.current.slice(curIdx + 1).some(
+            (t) =>
+              t &&
+              t.id !== currentTrackRef.current.id &&
+              (!seedBase || normalizeBaseTitle(t.title) !== seedBase)
+          );
+        const atQueueEnd = curIdx === queueRef.current.length - 1 || curIdx === -1 || !hasDistinctAhead;
         if (atQueueEnd && manualQueueRef.current.length === 0) {
           if (fromEnded) {
             setRecState((prev) => recordTrackSignal(prev, currentTrackRef.current, 'complete'));
@@ -2205,6 +2431,15 @@ export default function App() {
             setPlaybackContext(autoCtx);
 
             let pool = selectCohesiveCandidatePool(seed, gatherLocalCandidatePool(seed.id), 4);
+            if (pool.length < 2 && inFlightRefillRef.current?.seedId === seed.id) {
+              await Promise.race([
+                inFlightRefillRef.current.promise,
+                new Promise<void>((resolve) => {
+                  window.setTimeout(resolve, 3200);
+                })
+              ]);
+              pool = selectCohesiveCandidatePool(seed, gatherLocalCandidatePool(seed.id), 4);
+            }
 
             if (pool.length < 2) {
               const liveQueries = getClassMatchedSeedQueries(seed, activeMoodRef.current, 4);
@@ -2214,9 +2449,7 @@ export default function App() {
                 for (const b of batches) {
                   if (b.status === 'fulfilled' && Array.isArray(b.value)) {
                     for (const item of b.value) {
-                      if (item && item.id) {
-                        discoveredPoolRef.current.set(item.id, item);
-                      }
+                      rememberDiscoveredTrack(item);
                     }
                   }
                 }
@@ -2234,9 +2467,7 @@ export default function App() {
                 for (const b of batches) {
                   if (b.status === 'fulfilled' && Array.isArray(b.value)) {
                     for (const item of b.value) {
-                      if (item && item.id) {
-                        discoveredPoolRef.current.set(item.id, item);
-                      }
+                      rememberDiscoveredTrack(item);
                     }
                   }
                 }
@@ -2252,11 +2483,21 @@ export default function App() {
               16
             );
             const existingIds = new Set(queueRef.current.map((existing) => existing.id));
-            let additions = rankedPool.filter((t) => !existingIds.has(t.id));
+            const existingBaseTitles = new Set(
+              queueRef.current.map((existing) => normalizeBaseTitle(existing.title)).filter(Boolean)
+            );
+            if (seedBase) existingBaseTitles.add(seedBase);
+            let additions = rankedPool.filter((t) => {
+              if (!t || existingIds.has(t.id)) return false;
+              const base = normalizeBaseTitle(t.title);
+              return !base || !existingBaseTitles.has(base);
+            });
             if (additions.length === 0) {
-              const rawFallback = gatherLocalCandidatePool(seed.id).filter(
-                (t) => !existingIds.has(t.id)
-              );
+              const rawFallback = gatherLocalCandidatePool(seed.id).filter((t) => {
+                if (!t || existingIds.has(t.id)) return false;
+                const base = normalizeBaseTitle(t.title);
+                return !base || !existingBaseTitles.has(base);
+              });
               const safeFallback = selectCohesiveCandidatePool(seed, rawFallback, 1);
               const allCohesive =
                 safeFallback.length > 0
@@ -2271,10 +2512,14 @@ export default function App() {
                 12
               );
             }
-            const cohesiveQueueWrap = selectCohesiveCandidatePool(seed, queueRef.current, 1)[0];
+            const cohesiveQueueWrap = selectCohesiveCandidatePool(seed, queueRef.current, 1).find(
+              (t) => t.id !== seed.id && (!seedBase || normalizeBaseTitle(t.title) !== seedBase)
+            );
             const nextAuto =
               additions[0] ||
-              rankedPool.find((t) => t.id !== seed.id) ||
+              rankedPool.find(
+                (t) => t.id !== seed.id && (!seedBase || normalizeBaseTitle(t.title) !== seedBase)
+              ) ||
               cohesiveQueueWrap ||
               seed;
             if (nextAuto) {
@@ -2314,7 +2559,7 @@ export default function App() {
 
       handleSelectTrack(decision.nextTrack, { fromEnded, fromContextList: true });
     },
-    [buildAutoSimilarContext, gatherLocalCandidatePool, handleSelectTrack]
+    [buildAutoSimilarContext, gatherLocalCandidatePool, handleSelectTrack, rememberDiscoveredTrack]
   );
 
   const handlePrev = useCallback(() => {
@@ -3390,9 +3635,12 @@ export default function App() {
     }
   }, [isPlaying, currentTrack.id, currentTrack.duration, recState.playbackRate]);
 
-  // Low-CPU 24/7 mode, Android Native Foreground Service bridge, WakeLock & Desktop PiP sync
+  // Low-CPU 24/7 mode, 1 GB Low-RAM compositor hints, Android Foreground Service bridge, WakeLock & Desktop PiP sync
   useEffect(() => {
     sharedAudioEngine.setLowCpuMode(lowCpuMode);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.lowRam = lowCpuMode ? 'true' : 'false';
+    }
     try {
       localStorage.setItem('sonacast_low_cpu_mode', String(lowCpuMode));
     } catch {
@@ -4715,8 +4963,9 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Sub-Views by Tab */}
+                {/* Sub-Views by Tab (code-split lazy chunks for low 1 GB RAM footprint) */}
                 <div className="flex-1 pb-6 min-w-0">
+                  <Suspense fallback={null}>
                   {currentTab === 'music' && (
                     <MusicView
                       tracks={TRACK_CATALOG}
@@ -4849,6 +5098,8 @@ export default function App() {
                       onImportLibrary={handleImportLibrary}
                       onClearHistory={handleClearHistory}
                       onOpenBlend={() => handleTabChange('blend')}
+                      onForceSyncCloud={handleForceSyncCloud}
+                      isSyncingCloud={isSyncingCloud}
                     />
                   )}
 
@@ -4942,6 +5193,7 @@ export default function App() {
                       listenerName={listenerProfile.displayName}
                     />
                   )}
+                  </Suspense>
                 </div>
               </main>
             </div>
@@ -5075,7 +5327,8 @@ export default function App() {
         />
       )}
 
-      {/* Add to Album / Pin / Note / Artist Follow Sheet */}
+      {/* Add to Album / Pin / Note / Artist Follow Sheet & Lazy Modals */}
+      <Suspense fallback={null}>
       <AddToAlbumModal
         track={albumModalTrack}
         onClose={() => setAlbumModalTrack(null)}
@@ -5261,6 +5514,7 @@ export default function App() {
         isOpen={isPitchModalOpen}
         onClose={() => setIsPitchModalOpen(false)}
       />
+      </Suspense>
 
       <ToastBanner
         message={toastState?.message || null}

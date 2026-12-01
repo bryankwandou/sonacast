@@ -191,6 +191,8 @@ export interface TrackCreditsInfo {
 export interface CloudLibrarySnapshot {
   connected: boolean;
   database: string;
+  rev?: string;
+  unchanged?: boolean;
   profile: ListenerProfile;
   favorites: FavoriteTrack[];
   albums: UserPlaylist[];
