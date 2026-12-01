@@ -455,6 +455,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSearchInputFocused(false);
+    searchInputRef.current?.blur();
     const rawValue =
       (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.value ?? searchQuery;
     if (rawValue !== searchQuery) {
@@ -516,6 +517,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 placeholder={t.searchPlaceholder}
                 value={searchQuery}
                 onFocus={() => setIsSearchInputFocused(true)}
+                onClick={() => setIsSearchInputFocused(true)}
                 onBlur={() => window.setTimeout(() => setIsSearchInputFocused(false), 160)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
