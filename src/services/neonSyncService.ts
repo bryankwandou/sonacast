@@ -401,9 +401,10 @@ function applyOptimisticMutation(
     const matchedTrack = normalizeTrackPayload(payload.track ?? payload.matchedTrack);
     if (q || matchedTrack) {
       const finalQuery = q || `${matchedTrack?.title || ''} ${matchedTrack?.artist || ''}`.trim().slice(0, 120);
+      const normFinal = finalQuery.trim().replace(/\s+/g, ' ').toLowerCase();
       next.searchHistory = (next.searchHistory || []).filter((item) => {
         if (matchedTrack && item.matchedTrack?.id === matchedTrack.id) return false;
-        if (!matchedTrack && !item.matchedTrack && item.query.toLowerCase() === finalQuery.toLowerCase()) return false;
+        if (item.query.trim().replace(/\s+/g, ' ').toLowerCase() === normFinal) return false;
         return true;
       });
       next.searchHistory.unshift({

@@ -491,10 +491,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
     <div className="space-y-6 select-none">
       {/* Search Header Banner */}
       <div
-        className="relative rounded-3xl overflow-visible z-20 p-5 sm:p-8 border border-[var(--border-subtle)] transition-colors"
+        className="relative rounded-3xl overflow-visible z-40 p-5 sm:p-8 border border-[var(--border-subtle)] transition-colors"
         style={{ background: 'var(--hero-gradient)', boxShadow: 'var(--card-shadow)' }}
       >
-        <div className="relative z-10 max-w-3xl">
+        <div className="relative z-30 max-w-3xl">
           <p className="text-xs font-semibold text-[var(--accent-text)] uppercase tracking-wider mb-2">
             Songs &middot; Albums &middot; Playlists &middot; Artists
           </p>
@@ -767,15 +767,24 @@ export const SearchView: React.FC<SearchViewProps> = ({
                         )}
                     </div>
                   ) : (
+                    (() => {
+                      const shownPlaylists = popularCharts.playlists.slice(0, 3);
+                      const shownPlaylistTitles = new Set(
+                        shownPlaylists.map((p) => p.title.trim().toLowerCase())
+                      );
+                      const distinctAlbums = popularCharts.albums
+                        .filter((alb) => !shownPlaylistTitles.has(alb.title.trim().toLowerCase()))
+                        .slice(0, 3);
+                      return (
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {popularCharts.albums.length > 0 && (
+                        {distinctAlbums.length > 0 && (
                           <div className="space-y-1 min-w-0">
                             <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] flex items-center gap-1">
                               <Disc3 size={10} className="text-[var(--accent-text)]" />
                               <span>{t.topDailyAlbums}</span>
                             </div>
-                            {popularCharts.albums.slice(0, 3).map((alb) => (
+                            {distinctAlbums.map((alb) => (
                               <button
                                 key={`sv-dd-alb-${alb.id}`}
                                 type="button"
@@ -808,13 +817,13 @@ export const SearchView: React.FC<SearchViewProps> = ({
                           </div>
                         )}
 
-                        {popularCharts.playlists.length > 0 && (
+                        {shownPlaylists.length > 0 && (
                           <div className="space-y-1 min-w-0">
                             <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] flex items-center gap-1">
                               <ListMusic size={10} className="text-[var(--accent-text)]" />
                               <span>{t.topDailyPlaylists}</span>
                             </div>
-                            {popularCharts.playlists.slice(0, 3).map((pl) => (
+                            {shownPlaylists.map((pl) => (
                               <button
                                 key={`sv-dd-pl-${pl.id}`}
                                 type="button"
@@ -885,6 +894,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
                         </div>
                       )}
                     </div>
+                      );
+                    })()
                   )}
                 </div>
               )}

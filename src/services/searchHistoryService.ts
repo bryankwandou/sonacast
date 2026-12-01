@@ -10,9 +10,17 @@ export function loadLocalSearchHistory(): SearchHistoryEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is SearchHistoryEntry => Boolean(item && typeof item.query === 'string' && item.query.trim()))
-      .slice(0, MAX_SEARCH_HISTORY_ITEMS);
+    const seenKeys = new Set<string>();
+    const deduped: SearchHistoryEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item.query !== 'string' || !item.query.trim()) continue;
+      const key = makeHistoryKey(item.query, item.mode, item.matchedTrack);
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      deduped.push(item as SearchHistoryEntry);
+      if (deduped.length >= MAX_SEARCH_HISTORY_ITEMS) break;
+    }
+    return deduped;
   } catch {
     return [];
   }
@@ -32,12 +40,11 @@ export function saveLocalSearchHistory(items: SearchHistoryEntry[]): void {
 
 function makeHistoryKey(
   query: string,
-  mode: 'songs' | 'albums' | 'playlists' | 'lyrics',
-  track?: Track
+  _mode: 'songs' | 'albums' | 'playlists' | 'lyrics',
+  _track?: Track
 ): string {
-  const normQ = query.trim().toLowerCase();
-  if (track?.id) return `trk:${track.id}`;
-  return `q:${mode}:${normQ}`;
+  const normQ = query.trim().replace(/\s+/g, ' ').toLowerCase();
+  return `q:${normQ}`;
 }
 
 export function upsertSearchHistory(

@@ -38,7 +38,9 @@ export type MusicFlagDimension =
   | 'dialect_script'
   | 'catalog_provenance'
   | 'viral_momentum'
-  | 'co_listen_cluster';
+  | 'co_listen_cluster'
+  | 'content_domain'
+  | 'cultural_region';
 
 export interface TrackMusicFlags {
   dimensions: Record<MusicFlagDimension, string>;

@@ -111,7 +111,39 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
 
         webView.addJavascriptInterface(new SonacastBridge(), "SonacastAndroid");
         PlaybackForegroundService.setMediaActionListener(this);
-        setContentView(webView);
+
+        android.widget.FrameLayout rootContainer = new android.widget.FrameLayout(this);
+        rootContainer.setBackgroundColor(android.graphics.Color.parseColor("#08090D"));
+        rootContainer.addView(
+            webView,
+            new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        );
+        rootContainer.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets sys = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout()
+                        | android.view.WindowInsets.Type.ime()
+                    );
+                    v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
+                    return android.view.WindowInsets.CONSUMED;
+                }
+                v.setPadding(
+                    insets.getSystemWindowInsetLeft(),
+                    insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(),
+                    insets.getSystemWindowInsetBottom()
+                );
+                return insets.consumeSystemWindowInsets();
+            }
+        });
+        setContentView(rootContainer);
+        rootContainer.requestApplyInsets();
         webView.loadUrl(SONACAST_ORIGIN);
     }
 

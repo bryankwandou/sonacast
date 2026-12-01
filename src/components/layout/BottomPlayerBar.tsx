@@ -254,7 +254,12 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
   return (
     <footer
       data-testid="bottom-player-bar"
-      className="relative z-40 shrink-0 h-20 md:h-[88px] bg-[var(--backdrop-bar)] backdrop-blur-xl border-t border-[var(--border-subtle)] px-3 sm:px-4 flex flex-col justify-center select-none transition-colors"
+      className="relative z-40 shrink-0 min-h-20 md:min-h-[88px] py-1.5 bg-[var(--backdrop-bar)] backdrop-blur-xl border-t border-[var(--border-subtle)] flex flex-col justify-center select-none transition-colors"
+      style={{
+        paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))'
+      }}
     >
       {/* Mobile-Only Top Edge Progress Scrubber (desktop renders Spotify scrubber inside Center Zone) */}
       <div

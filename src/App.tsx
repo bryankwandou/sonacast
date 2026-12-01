@@ -202,17 +202,22 @@ export default function App() {
   const [isResolvingSharedTrack, setIsResolvingSharedTrack] = useState<boolean>(
     () => Boolean(sharedTrackRequest && !initialImmediateSharedTrack)
   );
-  const [currentTrack, setCurrentTrack] = useState<Track>(
-    () => initialImmediateSharedTrack || TRACK_CATALOG[0]
+  const [hasActivatedPlayback, setHasActivatedPlayback] = useState<boolean>(
+    () => Boolean(initialImmediateSharedTrack)
   );
-  const [queue, setQueue] = useState<Track[]>(() =>
-    initialImmediateSharedTrack
-      ? [
-        initialImmediateSharedTrack,
-        ...TRACK_CATALOG.filter((item) => item.id !== initialImmediateSharedTrack.id)
-      ]
-      : TRACK_CATALOG
-  );
+  const initialNeutralTrack = useMemo(() => {
+    if (initialImmediateSharedTrack) return initialImmediateSharedTrack;
+    const recent = loadRecommendationState().recentTracks[0];
+    if (recent && recent.id) return recent;
+    return TRACK_CATALOG.find((item) => item.id !== 'track-queen-bohemian') || TRACK_CATALOG[0];
+    // Computed once at initial mount so Queen is never forced as a permanent default
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [currentTrack, setCurrentTrack] = useState<Track>(initialNeutralTrack);
+  const [queue, setQueue] = useState<Track[]>(() => [
+    initialNeutralTrack,
+    ...TRACK_CATALOG.filter((item) => item.id !== initialNeutralTrack.id)
+  ]);
   const [stageMode, setStageMode] = useState<StageExperienceMode>('orbwave-only');
   const [isStageOpen, setIsStageOpen] = useState(() => currentTab === 'visualizer');
 
@@ -1477,6 +1482,7 @@ export default function App() {
       track: Track,
       options?: { skipHistoryPush?: boolean; fromEnded?: boolean; fromContextList?: boolean }
     ) => {
+      setHasActivatedPlayback(true);
       const selectionSeq = ++selectionCounterRef.current;
       ++mvSelectionTokenRef.current;
       if (!options?.fromEnded && track.sourceTag !== 'live-radio') {
@@ -2005,6 +2011,7 @@ export default function App() {
   ]);
 
   const handleSelectRadio = (station: RadioStation, mode?: 'live' | 'mix') => {
+    setHasActivatedPlayback(true);
     const resolvedMode = mode || (station.streamUrl ? 'live' : 'mix');
     setActiveRadioStationId(station.id);
 
@@ -2134,6 +2141,7 @@ export default function App() {
   };
 
   const handleTogglePlay = useCallback(() => {
+    setHasActivatedPlayback(true);
     if (resolvingTrackIdRef.current) {
       resolveAbortRef.current?.abort();
       resolveAbortRef.current = null;
@@ -2196,10 +2204,31 @@ export default function App() {
             playbackContextRef.current = autoCtx;
             setPlaybackContext(autoCtx);
 
-            const localPool = gatherLocalCandidatePool(seed.id);
-            const pool = selectCohesiveCandidatePool(seed, localPool, 4);
+            let pool = selectCohesiveCandidatePool(seed, gatherLocalCandidatePool(seed.id), 4);
 
-            if (pool.length < 4) {
+            if (pool.length < 2) {
+              const liveQueries = getClassMatchedSeedQueries(seed, activeMoodRef.current, 4);
+              const fetchPromise = Promise.allSettled(
+                liveQueries.map((q) => searchTracksOnline(q))
+              ).then((batches) => {
+                for (const b of batches) {
+                  if (b.status === 'fulfilled' && Array.isArray(b.value)) {
+                    for (const item of b.value) {
+                      if (item && item.id) {
+                        discoveredPoolRef.current.set(item.id, item);
+                      }
+                    }
+                  }
+                }
+              });
+              await Promise.race([
+                fetchPromise,
+                new Promise<void>((resolve) => {
+                  window.setTimeout(resolve, 3500);
+                })
+              ]);
+              pool = selectCohesiveCandidatePool(seed, gatherLocalCandidatePool(seed.id), 1);
+            } else if (pool.length < 4) {
               const liveQueries = getClassMatchedSeedQueries(seed, activeMoodRef.current, 3);
               void Promise.allSettled(liveQueries.map((q) => searchTracksOnline(q))).then((batches) => {
                 for (const b of batches) {
@@ -2242,10 +2271,12 @@ export default function App() {
                 12
               );
             }
+            const cohesiveQueueWrap = selectCohesiveCandidatePool(seed, queueRef.current, 1)[0];
             const nextAuto =
               additions[0] ||
               rankedPool.find((t) => t.id !== seed.id) ||
-              queueRef.current.find((t) => t.id !== seed.id);
+              cohesiveQueueWrap ||
+              seed;
             if (nextAuto) {
               if (additions.length > 0) {
                 const extendedQueue = [...queueRef.current, ...additions].slice(-60);
@@ -2636,6 +2667,7 @@ export default function App() {
       startIndex = 0
     ) => {
       if (tracksList.length === 0) return;
+      setHasActivatedPlayback(true);
       const orderedPlay = !shouldShuffle;
       const safeStart = Math.max(0, Math.min(startIndex, tracksList.length - 1));
       const resolvedTracks = shouldShuffle
@@ -3904,14 +3936,16 @@ export default function App() {
                 </span>
               </button>
 
-              <div className="hidden md:flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-[var(--accent-emerald)] shrink-0" />
+              <div data-testid="topbar-active-track" className="hidden md:flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${isPlaying || hasActivatedPlayback ? 'bg-[var(--accent-emerald)]' : 'bg-[var(--text-dim)]'}`}
+                />
                 <span className="font-semibold text-[var(--text-primary)] truncate">
-                  {currentTrack.title}
+                  {isPlaying || hasActivatedPlayback ? currentTrack.title : t.appName}
                 </span>
                 <span className="text-[var(--text-dim)] hidden lg:inline">&middot;</span>
                 <span className="text-[var(--text-secondary)] truncate hidden lg:inline">
-                  {currentTrack.artist}
+                  {isPlaying || hasActivatedPlayback ? currentTrack.artist : t.brandSubtitle}
                 </span>
               </div>
             </div>
@@ -4007,7 +4041,7 @@ export default function App() {
             {/* Center Column: Fixed Top Search Bar + Scrollable Main Stage & Views */}
             <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
               {/* Persistent Single Top Search Bar (hidden on /search, /radio, and /podcasts where view owns search) + Stage Toggle */}
-              <div className="shrink-0 px-4 sm:px-6 pt-4 pb-2 space-y-3 relative z-30">
+              <div className="shrink-0 px-4 sm:px-6 pt-4 pb-2 space-y-3 relative z-40">
                 {currentTab !== 'search' && currentTab !== 'radio' && currentTab !== 'podcasts' ? (
                   <form
                     onSubmit={(e) => {
@@ -4290,16 +4324,25 @@ export default function App() {
                         </div>
 
                         {/* Top Daily Albums & Top Daily Playlists Side-by-Side */}
-                        {(popularCharts.albums.length > 0 || popularCharts.playlists.length > 0) && (
+                        {(() => {
+                          const shownTopPlaylists = popularCharts.playlists.slice(0, 3);
+                          const shownPlaylistTitleSet = new Set(
+                            shownTopPlaylists.map((pl) => pl.title.trim().toLowerCase())
+                          );
+                          const distinctTopAlbums = popularCharts.albums
+                            .filter((alb) => !shownPlaylistTitleSet.has(alb.title.trim().toLowerCase()))
+                            .slice(0, 3);
+                          if (distinctTopAlbums.length === 0 && shownTopPlaylists.length === 0) return null;
+                          return (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                            {popularCharts.albums.length > 0 && (
+                            {distinctTopAlbums.length > 0 && (
                               <div data-testid="topbar-daily-albums" className="space-y-1 min-w-0">
                                 <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] inline-flex items-center gap-1">
                                   <Disc3 size={11} className="text-[var(--accent-text)]" />
                                   <span>{t.topDailyAlbums}</span>
                                 </div>
                                 <div className="space-y-1">
-                                  {popularCharts.albums.slice(0, 3).map((alb) => (
+                                  {distinctTopAlbums.map((alb) => (
                                     <button
                                       key={`top-alb-${alb.id}`}
                                       type="button"
@@ -4327,14 +4370,14 @@ export default function App() {
                               </div>
                             )}
 
-                            {popularCharts.playlists.length > 0 && (
+                            {shownTopPlaylists.length > 0 && (
                               <div data-testid="topbar-daily-playlists" className="space-y-1 min-w-0">
                                 <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] inline-flex items-center gap-1">
                                   <ListMusic size={11} className="text-[var(--accent-text)]" />
                                   <span>{t.topDailyPlaylists}</span>
                                 </div>
                                 <div className="space-y-1">
-                                  {popularCharts.playlists.slice(0, 3).map((pl) => (
+                                  {shownTopPlaylists.map((pl) => (
                                     <button
                                       key={`top-pl-${pl.id}`}
                                       type="button"
@@ -4363,7 +4406,8 @@ export default function App() {
                               </div>
                             )}
                           </div>
-                        )}
+                          );
+                        })()}
 
                         {searchHistory.length > 0 && (
                           <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">

@@ -40,7 +40,7 @@ function readInitialLanguage(): Language {
 function applyThemeToDom(theme: ThemeMode): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const bgColor = theme === 'light' ? '#F8FAFC' : '#08090D';
+  const bgColor = theme === 'light' ? '#F7F7F3' : '#08090D';
   if (root.getAttribute('data-theme') !== theme) {
     root.setAttribute('data-theme', theme);
   }

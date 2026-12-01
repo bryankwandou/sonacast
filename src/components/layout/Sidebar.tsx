@@ -91,20 +91,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <div className="flex flex-col justify-between h-full p-5 select-none overflow-y-auto">
       <div>
         {/* Brand Header */}
-        <div className="flex items-center justify-between gap-3 mb-7 px-1">
+        <div className="flex items-center justify-between gap-3 mb-6 px-1">
           <button
             type="button"
             onClick={() => handleSelectNav('landing')}
-            className="flex items-center gap-3 text-left cursor-pointer group"
+            className="flex items-center gap-2.5 text-left cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-xl border border-[var(--border-medium)] bg-[var(--bg-surface)] flex items-center justify-center shrink-0 transition-colors group-hover:border-[var(--text-primary)]">
-              <Activity size={18} className="text-[var(--text-primary)]" />
+            <div className="w-8 h-8 rounded-lg border border-[var(--border-medium)] bg-[var(--bg-surface)] flex items-center justify-center shrink-0 transition-colors group-hover:border-[var(--text-primary)]">
+              <Activity size={16} className="text-[var(--accent-text)]" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+              <div className="font-editorial text-xl leading-none tracking-tight text-[var(--text-primary)]">
                 <span>{t.appName}</span>
               </div>
-              <p className="text-[11px] text-[var(--text-dim)] truncate max-w-[140px]">
+              <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--text-dim)] truncate max-w-[140px] mt-1">
                 {t.brandSubtitle}
               </p>
             </div>
@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={onCloseMobile}
               aria-label={t.closeLabel}
-              className="w-10 h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
             >
               <X size={18} />
             </button>
@@ -123,10 +123,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Grouped Navigation Sections */}
-        <nav className="space-y-2.5" aria-label="Primary Navigation">
+        <nav className="space-y-3" aria-label="Primary Navigation">
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-0.5">
-              <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]">
+              <div className="px-3 pb-0.5 text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-dim)]">
                 {group.label}
               </div>
               {group.items.map((item) => {
@@ -137,8 +137,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={() => handleSelectNav(item.id)}
                     data-nav-tab={item.id}
-                    className={`w-full flex items-center gap-2.5 px-3 min-h-[33px] py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${isActive
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                    className={`relative w-full flex items-center gap-2.5 px-3 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isActive
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-medium)] before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[var(--accent-emerald)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
                       }`}
                   >
@@ -153,14 +153,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </nav>
 
-        {/* Spotify-style Quick Library Shelf: Liked Songs + User Playlists */}
+        {/* Quick Library Shelf: Liked Songs + User Playlists */}
         <div
           data-testid="sidebar-quick-library"
           className="mt-5 pt-4 border-t border-[var(--border-subtle)] space-y-1.5"
         >
-          <div className="px-3.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]">
+          <div className="px-3 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--text-dim)]">
             <span>{t.navFavorites}</span>
-            <span>{playlists.length + (likedCount > 0 ? 1 : 0)}</span>
+            <span className="tabular-nums">{playlists.length + (likedCount > 0 ? 1 : 0)}</span>
           </div>
 
           <button
@@ -169,14 +169,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleSelectNav('favorites')}
             className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
           >
-            <span className="w-8 h-8 rounded-md bg-gradient-to-br from-emerald-500/25 to-teal-500/25 border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-text)] shrink-0">
+            <span className="w-8 h-8 rounded-md bg-[var(--bg-elevated)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-text)] shrink-0">
               <Heart size={14} className="fill-current" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent-text)] transition-colors">
                 {t.likedSongs}
               </span>
-              <span className="block text-[10px] text-[var(--text-dim)] truncate">
+              <span className="block text-[10px] font-mono tabular-nums text-[var(--text-dim)] truncate">
                 {likedCount} {t.searchSongsTab.toLowerCase()}
               </span>
             </span>
@@ -291,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Smartphone size={13} className="text-[var(--accent-text)] shrink-0" />
             <span className="truncate">{t.downloadApk}</span>
           </span>
-          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">APK</span>
+          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">v2.2 APK</span>
         </a>
       </div>
     </div>

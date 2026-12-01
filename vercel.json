@@ -160,6 +160,17 @@
       "destination": "/api-blocked.json"
     },
     {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "^.{0,5}$"
+        }
+      ],
+      "destination": "/api-blocked.json"
+    },
+    {
       "source": "/((?!api/|downloads/|assets/|audio/|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|icon-192\\.png|icon-512\\.png|api-blocked\\.json|robots\\.txt).*)",
       "destination": "/index.html"
     }

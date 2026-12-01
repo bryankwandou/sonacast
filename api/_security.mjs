@@ -34,6 +34,7 @@ export function guardApiRequest(req, res, opts = {}) {
   }
 
   const origin = req?.headers?.origin ? String(req.headers.origin) : '';
+  const referer = req?.headers?.referer ? String(req.headers.referer) : '';
   const host = req?.headers?.host ? String(req.headers.host) : '';
   if (origin) {
     if (!isAllowedOrigin(origin, host)) {
@@ -45,6 +46,17 @@ export function guardApiRequest(req, res, opts = {}) {
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', allowedMethods.join(', '));
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  } else if (referer) {
+    try {
+      const refOrigin = new URL(referer).origin;
+      if (!isAllowedOrigin(refOrigin, host)) {
+        res.status(403).json({ ok: false, error: 'Referer origin not allowed' });
+        return false;
+      }
+    } catch {
+      res.status(403).json({ ok: false, error: 'Invalid Referer header' });
+      return false;
+    }
   }
 
   if (method === 'OPTIONS') {

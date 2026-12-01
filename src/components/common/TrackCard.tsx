@@ -100,7 +100,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
           onSelect(track);
         }
       }}
-      className={`group text-left p-3 rounded-xl transition-all flex flex-col gap-2.5 w-full cursor-pointer select-none ${isSelected
+      className={`group relative z-0 text-left p-3 rounded-xl transition-colors flex flex-col gap-2.5 w-full cursor-pointer select-none ${isSelected
         ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent-emerald)]'
         : 'bg-[var(--bg-tint)] hover:bg-[var(--bg-tint-hover)]'
         }`}
@@ -218,7 +218,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             e.stopPropagation();
             onSelect(track);
           }}
-          className={`z-20 absolute bottom-2 right-2 w-9 h-9 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer hover:scale-110 ${isActivelyPlaying
+          className={`z-20 absolute bottom-2 right-2 w-9 h-9 rounded-full flex items-center justify-center shadow-lg transition-[opacity,transform] duration-200 cursor-pointer hover:scale-110 ${isActivelyPlaying
             ? 'opacity-100 translate-y-0 scale-105 bg-[var(--accent-emerald)] text-[var(--accent-fg)] ring-4 ring-[var(--accent-emerald)]/30'
             : isSelected || isResolving
               ? 'opacity-100 translate-y-0 bg-[var(--accent-emerald)] text-[var(--accent-fg)]'

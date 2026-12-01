@@ -97,10 +97,24 @@ type GenreFamily =
   | 'rnb'
   | 'kpop'
   | 'jpop'
+  | 'cpop'
   | 'indonesian'
   | 'indian'
   | 'arabic'
   | 'latin'
+  | 'french'
+  | 'german'
+  | 'italian'
+  | 'turkish'
+  | 'brazilian'
+  | 'european'
+  | 'sea'
+  | 'country'
+  | 'afrobeats'
+  | 'worship'
+  | 'nasheed'
+  | 'holiday'
+  | 'kids'
   | 'acoustic'
   | 'jazz'
   | 'classical'
@@ -109,6 +123,10 @@ type GenreFamily =
 export type SonicClassId =
   | 'piano_neoclassical'
   | 'soundtrack_epic'
+  | 'sacred_christian_worship'
+  | 'islamic_nasheed_spiritual'
+  | 'holiday_seasonal'
+  | 'kids_family_nursery'
   | 'indo_timur_hits'
   | 'indo_pop_ballad'
   | 'indo_band_rock'
@@ -116,9 +134,19 @@ export type SonicClassId =
   | 'indo_koplo_dangdut'
   | 'indian_south_asian'
   | 'arabic_middle_east'
+  | 'cpop_mandopop'
+  | 'euro_french_pop'
+  | 'euro_german_pop'
+  | 'euro_italian_pop'
+  | 'euro_other_regional'
+  | 'turkish_anatolian'
+  | 'brazil_lusophone'
+  | 'sea_thai_viet_opm'
   | 'rnb_late_soul'
   | 'classic_global_legend'
   | 'modern_chart_pop'
+  | 'country_americana'
+  | 'reggae_afrobeats_dancehall'
   | 'kpop_idol'
   | 'jpop_city_anime'
   | 'alt_indie_rock'
@@ -153,6 +181,55 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     compatibleClasses: ['piano_neoclassical'],
     peerArtists: ['Hans Zimmer', 'John Williams', 'Ramin Djawadi', 'Howard Shore', 'Ennio Morricone', 'Ludwig Goransson'],
     keywords: ['hans zimmer', 'john williams', 'ramin djawadi', 'howard shore', 'ennio morricone', 'thomas bergersen', 'two steps from hell', 'hiroyuki sawano', 'kensuke ushio']
+  },
+  sacred_christian_worship: {
+    classId: 'sacred_christian_worship',
+    classLabel: 'Christian, Catholic & Liturgical Worship',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Hillsong United', 'Elevation Worship', 'Lauren Daigle', 'Chris Tomlin', 'Phil Wickham', 'Matt Maher', 'Bethel Music', 'JPCC Worship'],
+    keywords: [
+      'hillsong united', 'hillsong worship', 'hillsong young & free', 'hillsong', 'elevation worship',
+      'bethel music', 'maverick city music', 'lauren daigle', 'chris tomlin', 'phil wickham',
+      'brandon lake', 'matt maher', 'matt redman', 'michael w. smith', 'casting crowns', 'mercyme',
+      'for king & country', 'for king and country', 'tobymac', 'zach williams', 'anne wilson',
+      'tauren wells', 'cece winans', 'kirk franklin', 'tasha cobbs', 'sinach', 'don moen',
+      'darlene zschech', 'kari jobe', 'cody carnes', 'cory asbury', 'jeremy camp', 'matthew west',
+      'crowder', 'we the kingdom', 'jesus culture', 'upperroom', 'keith & kristyn getty',
+      'audrey assad', 'dan schutte', 'marty haugen', 'john michael talbot', 'taize', 'taizé',
+      'the priests', 'benedictines of mary', 'gregorian', 'jpcc worship', 'true worshippers',
+      'symphony worship', 'ndc worship', 'gms live', 'natashia nikita', 'maria shandi', 'franky sihombing',
+      'sari simorangkir', 'jacqlien celosse', 'sidney mohede', 'jonathan prawira', 'welyar kauntu',
+      'madah bakti', 'puji syukur', 'kidung jemaat', 'gereja katolik', 'koor gereja'
+    ]
+  },
+  islamic_nasheed_spiritual: {
+    classId: 'islamic_nasheed_spiritual',
+    classLabel: 'Islamic Nasheed, Sholawat & Spiritual',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Maher Zain', 'Sami Yusuf', 'Harris J', 'Mesut Kurtis', 'Opick', 'Haddad Alwi', 'Sabyan Gambus'],
+    keywords: [
+      'maher zain', 'sami yusuf', 'mesut kurtis', 'harris j', 'humood alkhudher', 'opick',
+      'haddad alwi', 'sulis', 'nissa sabyan', 'sabyan gambus', 'ai khodijah', 'veve zulfikar',
+      'raihan', 'rabbani', 'debu', 'mishary rashid'
+    ]
+  },
+  holiday_seasonal: {
+    classId: 'holiday_seasonal',
+    classLabel: 'Holiday & Seasonal Classics',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Michael Buble', 'Bing Crosby', 'Brenda Lee', 'Bobby Helms', 'Nat King Cole', 'Andy Williams'],
+    keywords: ['bing crosby', 'brenda lee', 'bobby helms', 'burl ives', 'pentatonix holiday', 'trans-siberian orchestra']
+  },
+  kids_family_nursery: {
+    classId: 'kids_family_nursery',
+    classLabel: 'Kids, Family & Nursery',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Pinkfong', 'Cocomelon', 'Super Simple Songs', 'The Wiggles', 'BabyBus', 'Little Baby Bum'],
+    keywords: ['pinkfong', 'cocomelon', 'super simple songs', 'the wiggles', 'babybus', 'little baby bum', 'kidz bop', 'raffi']
   },
   indian_south_asian: {
     classId: 'indian_south_asian',
@@ -301,7 +378,7 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     isInstrumental: false,
     compatibleClasses: ['modern_chart_pop', 'hiphop_rap_trap', 'jazz_blues_acoustic'],
     peerArtists: ['Frank Ocean', 'The Weeknd', 'SZA', 'Daniel Caesar', 'Giveon', 'Brent Faiyaz', 'Joji', 'NIKI', 'Khalid'],
-    keywords: ['the weeknd', 'frank ocean', 'sza', 'daniel caesar', 'giveon', 'brent faiyaz', 'joji', 'niki', 'khalid', 'h.e.r.', 'summer walker', 'usher', 'alicia keys', 'john legend', 'miguel', 'anderson .paak', 'steve lacy', 'kali uchis', 'keshi', 'sade', 'tems', 'tyla', 'burna boy']
+    keywords: ['the weeknd', 'frank ocean', 'sza', 'daniel caesar', 'giveon', 'brent faiyaz', 'joji', 'niki', 'khalid', 'h.e.r.', 'summer walker', 'usher', 'alicia keys', 'john legend', 'miguel', 'anderson .paak', 'steve lacy', 'kali uchis', 'keshi', 'sade']
   },
   classic_global_legend: {
     classId: 'classic_global_legend',
@@ -309,13 +386,163 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     isInstrumental: false,
     compatibleClasses: ['alt_indie_rock', 'jazz_blues_acoustic', 'modern_chart_pop'],
     peerArtists: ['Queen', 'The Beatles', 'Michael Jackson', 'Fleetwood Mac', 'Elton John', 'Whitney Houston', 'Eagles', 'ABBA'],
-    keywords: ['queen', 'the beatles', 'beatles', 'michael jackson', 'whitney houston', 'elton john', 'fleetwood mac', 'eagles', 'abba', 'billy joel', 'stevie wonder', 'prince', 'george michael', 'celine dion', 'mariah carey', 'pink floyd', 'led zeppelin', 'rolling stones', 'phil collins', 'bob marley']
+    keywords: ['queen', 'the beatles', 'beatles', 'michael jackson', 'whitney houston', 'elton john', 'fleetwood mac', 'eagles', 'abba', 'billy joel', 'stevie wonder', 'prince', 'george michael', 'celine dion', 'mariah carey', 'pink floyd', 'led zeppelin', 'rolling stones', 'phil collins']
+  },
+  cpop_mandopop: {
+    classId: 'cpop_mandopop',
+    classLabel: 'Chinese Mandopop & Cantopop',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Jay Chou', 'JJ Lin', 'G.E.M.', 'Eason Chan', 'Eric Chou', 'Mayday', 'Joker Xue', 'Faye Wong'],
+    keywords: [
+      'jay chou', 'jj lin', 'eason chan', 'eric chou', 'mayday', 'faye wong', 'teresa teng',
+      'wang leehom', 'jolin tsai', 'joker xue', 'ronghao li', 'li ronghao', 'hebe tien',
+      'jacky cheung', 'andy lau', 'leslie cheung', 'zhou shen', 'mao buyi', 'hua chenyu',
+      'wang sulong', 'silence wang', 'ren ran', 'accusefive', 'sodagreen', 'yoga lin',
+      'jam hsiao', 'crowd lu', 'tanya chua', 'wakin chau', 'richie jen', 'yu wenwen',
+      'kelly yu', 'angela zhang', 'cyndi wang', 'stefanie sun', 'fish leong', 'rene liu',
+      'david tao', 'khalil fong', 'hins cheung', 'zhang bichen', 'liu yuning', 'phoenix legend'
+    ]
+  },
+  euro_french_pop: {
+    classId: 'euro_french_pop',
+    classLabel: 'French Pop & Chanson',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Stromae', 'Indila', 'Aya Nakamura', 'Gims', 'Angele', 'Louane', 'Vianney', 'Slimane'],
+    keywords: [
+      'stromae', 'indila', 'aya nakamura', 'maitre gims', 'gims', 'angele', 'angèle', 'louane',
+      'vianney', 'slimane', 'zaz', 'kendji girac', 'christine and the queens', 'mylène farmer',
+      'mylene farmer', 'johnny hallyday', 'edith piaf', 'édith piaf', 'charles aznavour',
+      'julien doré', 'julien dore', 'clara luciani', 'camille', 'pomme', 'dadju', 'ninho', 'jul',
+      'pnL', 'lomepal', 'orelsan', 'jain', 'videoclub', 'françoise hardy', 'francoise hardy',
+      'joe dassin', 'renaud', 'jean-jacques goldman', 'serge gainsbourg', 'soprano', 'vitaa'
+    ]
+  },
+  euro_german_pop: {
+    classId: 'euro_german_pop',
+    classLabel: 'German Pop, Rap & Schlager',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Nena', 'Apache 207', 'Mark Forster', 'CRO', 'AnnenMayKantereit', 'Silbermond', 'Ayliva', 'Peter Fox'],
+    keywords: [
+      'nena', 'apache 207', 'mark forster', 'annenmaykantereit', 'silbermond', 'ayliva', 'peter fox',
+      'seeed', 'helene fischer', 'herbert grönemeyer', 'herbert gronemeyer', 'die toten hosen',
+      'die ärzte', 'die arzte', 'kraftklub', 'alligatoah', 'bonez mc', 'raf camora', 'luciano',
+      'shirin david', 'nina chuba', 'kontra k', 'sido', 'kool savas', 'udo lindenberg',
+      'roland kaiser', 'andrea berg', 'sarah connor', 'tim bendzko', 'max giesinger', 'wincent weiss',
+      'rammstein', 'till lindemann', 'tokio hotel', 'falco', 'xavier naidoo', 'silbermond', 'cro'
+    ]
+  },
+  euro_italian_pop: {
+    classId: 'euro_italian_pop',
+    classLabel: 'Italian Pop & Canzone',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Laura Pausini', 'Eros Ramazzotti', 'Mahmood', 'Ultimo', 'Tiziano Ferro', 'Annalisa', 'Marco Mengoni'],
+    keywords: [
+      'laura pausini', 'eros ramazzotti', 'mahmood', 'ultimo', 'tiziano ferro', 'annalisa',
+      'marco mengoni', 'pinguini tattici nucleari', 'giorgia', 'elisa', 'andrea bocelli',
+      'vasco rossi', 'ligabue', 'jovanotti', 'cesare cremonini', 'zucchero', 'irama', 'lazza',
+      'geolier', 'sfera ebbasta', 'ghali', 'fedez', 'adriano celentano', 'ricchi e poveri',
+      'gigliola cinquetti', 'domenico modugno', 'toto cutugno', 'al bano', 'angelina mango',
+      'elodie', 'rose villain', 'tananai', 'pinguini tattici'
+    ]
+  },
+  euro_other_regional: {
+    classId: 'euro_other_regional',
+    classLabel: 'European Regional Pop',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Suzan & Freek', 'Snelle', 'Sanah', 'Dawid Podsiadlo', 'Veronica Maggio', 'O-Zone', 'Inna', 'Miyagi'],
+    keywords: [
+      'suzan & freek', 'suzan en freek', 'snelle', 'flemming', 'roxy dekker', 'marco borsato',
+      'andre hazes', 'andré hazes', 'bløf', 'blof', 'acda en de munnik', 'antoon', 'maarten',
+      'sanah', 'dawid podsiadlo', 'dawid podsiadło', 'taco hemingway', 'vito bambino',
+      'sylwia grzeszczak', 'veronica maggio', 'hakan hellstrom', 'håkan hellström',
+      'rasmus seebach', 'karpe', 'gilli', 'o-zone', 'ozone', 'haiducii', 'carla\'s dreams',
+      'irina rimes', 'the motans', 'smiley', 'parazitii', 'bug mafia',
+      'miyagi', 'andy panda', 'zemfira', 'kino', 'basta', 'morgenshtern', 'anna asti', 'macan'
+    ]
+  },
+  turkish_anatolian: {
+    classId: 'turkish_anatolian',
+    classLabel: 'Turkish Pop & Anatolian',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Tarkan', 'Sezen Aksu', 'Semicenk', 'Mabel Matiz', 'Duman', 'Simge', 'Zeynep Bastik'],
+    keywords: [
+      'tarkan', 'sezen aksu', 'semicenk', 'mabel matiz', 'duman', 'simge', 'zeynep bastik',
+      'zeynep bastık', 'gulsen', 'gülşen', 'kenan dogulu', 'sertab erener', 'baris manco',
+      'barış manço', 'mustafa sandal', 'murat boz', 'aleyna tilki', 'ezhel', 'ceza', 'sagopa kajmer',
+      'yildiz tilbe', 'yıldız tilbe', 'hadise', 'hande yener', 'manga', 'teoman', 'mor ve otesi',
+      'athena', 'cem adrian', 'kalben', 'yalin', 'yalın', 'emre aydin', 'madrigal', 'dedubluman'
+    ]
+  },
+  brazil_lusophone: {
+    classId: 'brazil_lusophone',
+    classLabel: 'Brazilian & Lusophone Pop',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Gusttavo Lima', 'Marilia Mendonca', 'Jorge & Mateus', 'Henrique & Juliano', 'Seu Jorge', 'Luan Santana'],
+    keywords: [
+      'gusttavo lima', 'marilia mendonca', 'marília mendonça', 'jorge & mateus', 'jorge e mateus',
+      'henrique & juliano', 'henrique e juliano', 'seu jorge', 'luan santana', 'alok', 'ivete sangalo',
+      'wesley safadao', 'michel telo', 'michel teló', 'djavan', 'caetano veloso', 'gilberto gil',
+      'chico buarque', 'elis regina', 'legiao urbana', 'charlie brown jr', 'luisa sonza',
+      'ludmilla', 'pabllo vittar', 'matue', 'matuê', 'mc kevinho', 'mc hariel', 'zeneto e cristiano',
+      'ze neto & cristiano', 'ana castela', 'joao gomes', 'jão', 'salvador sobral', 'mariza'
+    ]
+  },
+  sea_thai_viet_opm: {
+    classId: 'sea_thai_viet_opm',
+    classLabel: 'Thai, Vietnamese & OPM Hits',
+    isInstrumental: false,
+    compatibleClasses: [],
+    peerArtists: ['Jeff Satur', 'BOWKYLION', 'Son Tung M-TP', 'Hoang Thuy Linh', 'Ben&Ben', 'Moira Dela Torre', 'BINI'],
+    keywords: [
+      'jeff satur', 'bowkylion', 'three man down', 'tilly birds', 'ink waruntorn', 'bodyslam',
+      'nont tanont', '4eve', 'pp krit', 'billkin', 'polycat', 'palmy',
+      'son tung m-tp', 'sơn tùng m-tp', 'hoang thuy linh', 'hoàng thùy linh', 'den vau', 'đen vâu',
+      'amee', 'mono', 'my tam', 'mỹ tâm', 'ha anh tuan', 'bich phuong', 'duc phuc',
+      'ben&ben', 'moira dela torre', 'bini', 'sb19', 'zack tabudlo', 'juan karlos', 'arthur nery',
+      'cup of joe', 'tj monterde', 'parokya ni edgar', 'eraserheads', 'silent sanctuary',
+      'sarah geronimo', 'regine velasquez'
+    ]
+  },
+  country_americana: {
+    classId: 'country_americana',
+    classLabel: 'Country & Americana',
+    isInstrumental: false,
+    compatibleClasses: ['jazz_blues_acoustic'],
+    peerArtists: ['Luke Combs', 'Morgan Wallen', 'Chris Stapleton', 'Zach Bryan', 'Lainey Wilson', 'Dolly Parton'],
+    keywords: [
+      'luke combs', 'morgan wallen', 'chris stapleton', 'zach bryan', 'lainey wilson', 'dolly parton',
+      'johnny cash', 'willie nelson', 'george strait', 'alan jackson', 'tim mcgraw', 'faith hill',
+      'shania twain', 'carrie underwood', 'miranda lambert', 'kenny chesney', 'blake shelton',
+      'keith urban', 'eric church', 'jason aldean', 'kane brown', 'jelly roll', 'shaboozey',
+      'tyler childers', 'sturgill simpson', 'garth brooks', 'brooks & dunn', 'zac brown band',
+      'bailey zimmerman', 'megan moroney', 'riley green', 'cody johnson', 'ella langley'
+    ]
+  },
+  reggae_afrobeats_dancehall: {
+    classId: 'reggae_afrobeats_dancehall',
+    classLabel: 'Afrobeats, Reggae & Dancehall',
+    isInstrumental: false,
+    compatibleClasses: ['rnb_late_soul', 'modern_chart_pop'],
+    peerArtists: ['Burna Boy', 'Wizkid', 'Rema', 'Tems', 'Ayra Starr', 'Bob Marley', 'Davido', 'Asake'],
+    keywords: [
+      'burna boy', 'wizkid', 'rema', 'tems', 'ayra starr', 'davido', 'asake', 'omah lay',
+      'ckay', 'fireboy dml', 'kizz daniel', 'victony', 'rugby', 'ruger', 'tyla', 'bob marley',
+      'damian marley', 'stephen marley', 'ziggy marley', 'ub40', 'shaggy', 'sean paul',
+      'buju banton', 'koffee', 'chronixx', 'protoje', 'popcaan', 'vybz kartel', 'vybz'
+    ]
   },
   modern_chart_pop: {
     classId: 'modern_chart_pop',
     classLabel: 'Modern Global Pop',
     isInstrumental: false,
-    compatibleClasses: ['rnb_late_soul', 'electronic_dance_synth', 'kpop_idol'],
+    compatibleClasses: ['rnb_late_soul', 'electronic_dance_synth', 'classic_global_legend'],
     peerArtists: ['Taylor Swift', 'Dua Lipa', 'Ariana Grande', 'Billie Eilish', 'Bruno Mars', 'Ed Sheeran', 'Harry Styles', 'Sabrina Carpenter', 'Olivia Rodrigo'],
     keywords: ['taylor swift', 'dua lipa', 'ariana grande', 'billie eilish', 'olivia rodrigo', 'sabrina carpenter', 'harry styles', 'bruno mars', 'ed sheeran', 'justin bieber', 'shawn mendes', 'charlie puth', 'benson boone', 'teddy swims', 'chappell roan', 'adele', 'sam smith', 'maroon 5', 'lady gaga', 'rihanna', 'katy perry', 'tate mcrae', 'charli xcx', 'gracie abrams', 'troye sivan', 'clairo', 'lana del rey']
   },
@@ -323,7 +550,7 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     classId: 'kpop_idol',
     classLabel: 'K-Pop Studio Hits',
     isInstrumental: false,
-    compatibleClasses: ['jpop_city_anime', 'modern_chart_pop', 'rnb_late_soul', 'electronic_dance_synth'],
+    compatibleClasses: [],
     peerArtists: ['BTS', 'BLACKPINK', 'NewJeans', 'SEVENTEEN', 'TWICE', 'Stray Kids', 'aespa', 'IVE', 'LE SSERAFIM', 'IU'],
     keywords: ['bts', 'blackpink', 'newjeans', 'seventeen', 'stray kids', 'twice', 'aespa', 'ive', 'le sserafim', 'iu', 'jungkook', 'jennie', 'rose', 'lisa', 'exo', 'nct', 'txt', 'enhypen', 'red velvet', 'itzy', 'babymonster']
   },
@@ -331,7 +558,7 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     classId: 'jpop_city_anime',
     classLabel: 'J-Pop, Anime & City Pop',
     isInstrumental: false,
-    compatibleClasses: ['kpop_idol', 'modern_chart_pop', 'electronic_dance_synth'],
+    compatibleClasses: [],
     peerArtists: ['YOASOBI', 'Kenshi Yonezu', 'Fujii Kaze', 'Official HIGE DANDism', 'Ado', 'Vaundy', 'Yorushika', 'Aimer'],
     keywords: ['yoasobi', 'kenshi yonezu', 'fujii kaze', 'ado', 'official hige', 'king gnu', 'yorushika', 'vaundy', 'mrs. green apple', 'one ok rock', 'radwimps', 'lisa', 'aimer', 'mariya takeuchi', 'miki matsubara', 'tatsuro yamashita', 'hikaru utada', 'creepy nuts', 'imase']
   },
@@ -347,15 +574,15 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     classId: 'heavy_metal_hard',
     classLabel: 'Hard Rock & Metal',
     isInstrumental: false,
-    compatibleClasses: ['alt_indie_rock', 'classic_global_legend'],
+    compatibleClasses: ['alt_indie_rock'],
     peerArtists: ['Metallica', 'AC/DC', 'Iron Maiden', 'Slipknot', 'Bring Me The Horizon', 'Avenged Sevenfold', 'Guns N\' Roses'],
-    keywords: ['metallica', 'iron maiden', 'megadeth', 'slayer', 'slipknot', 'system of a down', 'deftones', 'tool', 'avenged sevenfold', 'bring me the horizon', 'ac/dc', 'guns n\' roses', 'black sabbath', 'rammstein', 'burgerkill', 'seringai']
+    keywords: ['metallica', 'iron maiden', 'megadeth', 'slayer', 'slipknot', 'system of a down', 'deftones', 'tool', 'avenged sevenfold', 'bring me the horizon', 'ac/dc', 'guns n\' roses', 'black sabbath', 'burgerkill', 'seringai']
   },
   electronic_dance_synth: {
     classId: 'electronic_dance_synth',
     classLabel: 'Synth-Pop, Electronic & Indie Dance',
     isInstrumental: false,
-    compatibleClasses: ['modern_chart_pop', 'kpop_idol', 'jpop_city_anime', 'rnb_late_soul'],
+    compatibleClasses: ['modern_chart_pop', 'rnb_late_soul'],
     peerArtists: ['Tame Impala', 'Daft Punk', 'Calvin Harris', 'Kygo', 'Avicii', 'Fred again..', 'Disclosure', 'The 1975', 'MGMT'],
     keywords: ['tame impala', 'daft punk', 'calvin harris', 'david guetta', 'avicii', 'martin garrix', 'kygo', 'zedd', 'alan walker', 'fred again', 'disclosure', 'peggy gou', 'odesza', 'flume', 'm83', 'skrillex', 'the chainsmokers', 'marshmello', 'tiesto', 'armin van buuren', 'deadmau5', 'justice', 'kavinsky', 'the 1975', 'foster the people', 'mgmt', 'empire of the sun', 'phoenix', 'the neighbourhood', 'cigarettes after sex', 'mac demarco']
   },
@@ -363,7 +590,7 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     classId: 'hiphop_rap_trap',
     classLabel: 'Hip-Hop, Rap & Melodic Trap',
     isInstrumental: false,
-    compatibleClasses: ['rnb_late_soul', 'electronic_dance_synth', 'latin_global'],
+    compatibleClasses: ['rnb_late_soul'],
     peerArtists: ['Kendrick Lamar', 'Drake', 'Travis Scott', 'Eminem', 'J. Cole', 'Post Malone', 'Tyler, The Creator', 'Rich Brian'],
     keywords: ['eminem', 'drake', 'kendrick lamar', 'post malone', 'travis scott', 'kanye west', 'jay-z', 'nas', 'tupac', 'notorious', 'snoop dogg', 'j. cole', 'tyler, the creator', 'future', '21 savage', 'metro boomin', 'juice wrld', 'central cee', 'rich brian', 'nf']
   },
@@ -371,27 +598,41 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
     classId: 'jazz_blues_acoustic',
     classLabel: 'Jazz, Acoustic & Warm Vocals',
     isInstrumental: false,
-    compatibleClasses: ['rnb_late_soul', 'piano_neoclassical', 'classic_global_legend'],
+    compatibleClasses: ['rnb_late_soul', 'country_americana', 'classic_global_legend'],
     peerArtists: ['Laufey', 'Norah Jones', 'Frank Sinatra', 'John Mayer', 'Amy Winehouse', 'Miles Davis', 'Chet Baker', 'Bon Iver'],
-    keywords: ['laufey', 'norah jones', 'frank sinatra', 'nat king cole', 'chet baker', 'miles davis', 'john coltrane', 'amy winehouse', 'billie holiday', 'ella fitzgerald', 'nina simone', 'john mayer', 'bon iver', 'hozier', 'noah kahan', 'jason mraz', 'ed sheeran', 'passenger', 'johnny cash', 'chris stapleton']
+    keywords: ['laufey', 'norah jones', 'frank sinatra', 'nat king cole', 'chet baker', 'miles davis', 'john coltrane', 'amy winehouse', 'billie holiday', 'ella fitzgerald', 'nina simone', 'john mayer', 'bon iver', 'hozier', 'noah kahan', 'jason mraz', 'passenger']
   },
   latin_global: {
     classId: 'latin_global',
-    classLabel: 'Latin & Afro Rhythms',
+    classLabel: 'Latin & Urbano Rhythms',
     isInstrumental: false,
-    compatibleClasses: ['modern_chart_pop', 'hiphop_rap_trap', 'rnb_late_soul'],
-    peerArtists: ['Bad Bunny', 'Shakira', 'Karol G', 'J Balvin', 'Rosalia', 'Feid', 'Rauw Alejandro', 'RemA'],
-    keywords: ['bad bunny', 'shakira', 'karol g', 'j balvin', 'maluma', 'ozuna', 'feid', 'rauw alejandro', 'rosalia', 'daddy yankee', 'luis fonsi', 'peso pluma', 'anitta']
+    compatibleClasses: [],
+    peerArtists: ['Bad Bunny', 'Shakira', 'Karol G', 'J Balvin', 'Rosalia', 'Feid', 'Rauw Alejandro', 'Daddy Yankee'],
+    keywords: ['bad bunny', 'karol g', 'j balvin', 'maluma', 'ozuna', 'feid', 'rauw alejandro', 'rosalia', 'daddy yankee', 'luis fonsi', 'peso pluma', 'nicki nicole', 'bizarrap', 'bzrp', 'myke towers']
   }
 };
 
 export type TrackLanguageRegion =
   | 'id'
-  | 'hi'
-  | 'ar'
+  | 'zh'
   | 'ko'
   | 'ja'
+  | 'fr'
+  | 'de'
+  | 'it'
   | 'es'
+  | 'pt'
+  | 'nl'
+  | 'ru'
+  | 'tr'
+  | 'pl'
+  | 'ro'
+  | 'nordic'
+  | 'th'
+  | 'vi'
+  | 'tl'
+  | 'hi'
+  | 'ar'
   | 'other'
   | 'en'
   | 'instrumental';
@@ -413,6 +654,21 @@ const INDONESIAN_CLASS_IDS: SonicClassId[] = [
   'indo_koplo_dangdut'
 ];
 
+const ISOLATED_DOMAIN_CLASSES = new Set<SonicClassId>([
+  'sacred_christian_worship',
+  'islamic_nasheed_spiritual',
+  'holiday_seasonal',
+  'kids_family_nursery',
+  'indian_south_asian',
+  'arabic_middle_east'
+]);
+
+const ENGLISH_SUBGENRE_CONSTRAST_CLASSES = new Set<SonicClassId>([
+  'heavy_metal_hard',
+  'country_americana',
+  'hiphop_rap_trap'
+]);
+
 // Single-word/short Indonesian artist names that collide with foreign/Indian/K-Pop/European artists
 // and therefore require exact primary-artist match + non-foreign sanity checks.
 const AMBIGUOUS_INDONESIAN_HOMONYMS = new Set([
@@ -425,9 +681,143 @@ const AMBIGUOUS_INDONESIAN_HOMONYMS = new Set([
 const INDIC_SCRIPT_RE = /[\u0900-\u0D7F]/;
 const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F]/;
 const HANGUL_SCRIPT_RE = /[\uAC00-\uD7AF]/;
-const CJK_KANA_SCRIPT_RE = /[\u3040-\u30FF\u4E00-\u9FAF]/;
+const JAPANESE_KANA_RE = /[\u3040-\u309F\u30A0-\u30FF\uFF65-\uFF9F]/;
+const HANZI_SCRIPT_RE = /[\u4E00-\u9FAF]/;
 const CYRILLIC_SCRIPT_RE = /[\u0400-\u04FF]/;
 const THAI_SCRIPT_RE = /[\u0E00-\u0E7F]/;
+const VIETNAMESE_UNIQUE_RE =
+  /[ăđơưĂĐƠƯảãạắằẳẵặấầẩẫậẻẽẹếềểễệỉĩịỏõọốồổỗộởỡợủũụứừửữựỷỹỵ]/;
+const TURKISH_UNIQUE_RE = /[ğşıİŞĞŞ]/;
+const POLISH_UNIQUE_RE = /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/;
+const NORDIC_UNIQUE_RE = /[æøåÆØÅ]/;
+const SPANISH_UNIQUE_RE = /[ñ¿¡]/;
+const PORTUGUESE_UNIQUE_RE = /[ãõçÃÕ]/;
+const GREEK_HEBREW_SCRIPT_RE = /[\u0370-\u03FF\u0590-\u05FF]/;
+
+const SACRED_CHRISTIAN_GENRE_RE =
+  /\b(christian|gospel|worship|ccm|praise\s*&\s*worship|praise\s+and\s+worship|catholic|katolik|liturgical|liturgi|gregorian|chant|hymn|kidung|rohani)\b/i;
+
+const SACRED_CHRISTIAN_TITLE_RE =
+  /\b(ave maria|agnus dei|kyrie eleison|gloria in excelsis|sanctus|salve regina|pater noster|tantum ergo|o magnum mysterium|panis angelicus|anima christi|magnificat|stabat mater|requiem aeternam|miserere mei|venite adoremus|adeste fideles|o come all ye faithful|taize|taizé|gregorian chant|psalm 23|psalm 91|madah bakti|puji syukur|kidung jemaat|what a beautiful name|oceans \(where feet may fail\)|where feet may fail|who you say i am|10,?000 reasons|goodness of god|way maker|how great is our god|in christ alone|amazing grace|blessed assurance|here i am to worship|great are you lord|build my life|holy spirit you are welcome|reckless love|king of kings|living hope|firm foundation|praise the lord|trust in god|graves into gardens|jireh|tuhan yesus|lagu rohani|rohani kristen|rohani katolik|pujian penyembahan|kasih setiamu|kemenangan terjadi di sini|bagai rajawali|bapa yang kekal|bapa sentuh hatiku|mujizat itu nyata|glory to god|holy night of prayer|hosanna in the highest|mighty to save|cornerstone worship)\b/i;
+
+const SECULAR_RELIGIOUS_PHRASE_TRAPS_RE =
+  /\b(take me to church|personal jesus|god'?s plan|oh my god|thank god|pray for me|jesus of suburbia|tuhan beta mau dia|like a prayer|jesus walks|god is a woman|losing my religion|stairway to heaven|heaven is a place|knockin'? on heaven|tears in heaven|just like heaven)\b/i;
+
+const SECULAR_TRAP_ARTISTS = new Set([
+  'hozier', 'depeche mode', 'johnny cash', 'drake', 'adele', 'the weeknd', 'green day',
+  'vicky salamor', 'madonna', 'kanye west', 'ariana grande', 'r.e.m.', 'led zeppelin',
+  'eric clapton', 'the cure', 'seafret', 'martin garrix', 'frank ocean', 'jeff buckley',
+  'leonard cohen', 'rufus wainwright', 'alexandra burke'
+]);
+
+const ISLAMIC_SPIRITUAL_GENRE_TITLE_RE =
+  /\b(nasheed|nasyid|sholawat|salawat|qasidah|marhaban ya ramadhan|ya nabi salam|assalamu alayka|rahmatun lil'?alameen|insha allah|mawlaya|tala al badru|hasbi rabbi|subhanallah|alhamdulillah|allah hu akbar|bismillah|ramadan kareem|debu cinta ilahi|tombo ati)\b/i;
+
+const HOLIDAY_SEASONAL_GENRE_RE = /\b(christmas|holiday|seasonal|xmas)\b/i;
+const HOLIDAY_SEASONAL_TITLE_RE =
+  /\b(all i want for christmas|last christmas|jingle bells|jingle bell rock|silent night|malam kudus|feliz navidad|rockin'? around the christmas|it'?s beginning to look a lot like christmas|santa tell me|white christmas|winter wonderland|sleigh ride|rudolph the red-nosed|o holy night|frosty the snowman|let it snow|merry christmas|merry xmas|happy xmas|happy new year|christmas tree|the christmas song|underneath the tree|do they know it'?s christmas|natal di hati|slamat hari natal)\b/i;
+
+const KIDS_FAMILY_GENRE_RE = /\b(children'?s|kids music|nursery|lullaby|lagu anak)\b/i;
+const KIDS_FAMILY_TITLE_RE =
+  /\b(baby shark|twinkle twinkle little star|wheels on the bus|old macdonald had a farm|baa baa black sheep|itsy bitsy spider|head shoulders knees and toes|if you'?re happy and you know it|abc song|alphabet song|cicak di dinding|balonku ada lima|pelangi pelangi|naik delman|bintang kecil|potong bebek angsa)\b/i;
+
+const CHINESE_GENRE_RE = /\b(mandopop|cantopop|c-pop|cpop|chinese|taiwanese|hokkien)\b/i;
+const CHINESE_ROMANIZED_TITLE_RE =
+  /\b(gao bai qi qiu|qing hua ci|qi li xiang|ting ma ma de hua|ye qu|dao xiang|tong hua|yue liang dai biao wo de xin|tian mi mi|hai kuo tian kong|ni hai hao ma|yi hou bie zuo peng you|bu wei shei er zuo de ge|ke xi mei ru guo|yan yuan|ni yao de bu shi wo|wo huai nian de|xiao xing yun|guang nian zhi wai|pao mo|hong dou)\b/i;
+const CHINESE_ROMANIZED_WORD_RE =
+  /\b(wo men|ni de|wo de|ai ni|xiang ni|bu yao|mei you|wei shen me|ru guo|hui yi|tian kong|xing fu|yan lei|jue de|yi qi)\b/gi;
+
+const FRENCH_GENRE_RE = /\b(french|chanson|francophone|variete francaise|variété française|rap francais|rap français)\b/i;
+const FRENCH_STRONG_TITLE_RE =
+  /\b(papaoutai|alors on danse|tous les mêmes|dernière danse|derniere danse|tourner dans le vide|je t'aime|pour que tu m'aimes|la vie en rose|ne me quitte pas|tu répondais|vois sur ton chemin|le horla|ça ira|sous le ciel de paris|balance ton quoi|tout oublier|djadja|pookie|copines|bella ciao french|parlez-moi d'amour|mon amour|c'est la vie|avec toi|sans toi|je veux|pour toujours|demain matin)\b/i;
+const FRENCH_WORD_RE =
+  /\b(je|tu|nous|vous|ils|elles|est|sont|dans|avec|sans|pour|mais|comme|tout|tous|une|des|les|mon|ton|son|cette|chez|rien|quand|pourquoi|toujours|jamais|coeur|vie)\b/gi;
+
+const GERMAN_GENRE_RE = /\b(german|deutschpop|deutschrap|schlager|neue deutsche)\b/i;
+const GERMAN_STRONG_TITLE_RE =
+  /\b(99 luftballons|luftballon|durch den monsun|atemlos durch die nacht|atemlos|du hast|sonne rammstein|ich will|mein herz brennt|engel rammstein|komet|au revoir deutsch|vorbei|gelöscht|geloscht|tage wie diese|ich liebe dich|guten tag|einmal um die welt|alles neu|wunder gibt es immer wieder|kleiner teufel|liebe auf distanz)\b/i;
+const GERMAN_WORD_RE =
+  /\b(ich|dich|mich|euch|und|der|das|ein|eine|einen|nicht|kein|keine|mein|dein|sein|mit|für|fur|auf|über|uber|aus|von|nach|bei|seit|noch|schon|nur|wenn|weil|aber|oder|doch|warum|heute|liebe|herz|welt|nacht|engel|sonne|schmerz)\b/gi;
+
+const ITALIAN_GENRE_RE = /\b(italian|italiana|italo|canzone|sanremo)\b/i;
+const ITALIAN_STRONG_TITLE_RE =
+  /\b(la solitudine|più bella cosa|piu bella cosa|vivo per lei|volare|nel blu dipinto|l'italiano|felicità|felicita|ti amo|brividi|due vite|la noia|tuta gold|sinceramente|sere nere|bellissima|cenere|zitti e buoni|torna a casa|vent'anni|le parole lontane|coraline|paracetamolo|ricordami|per sempre|senza fine)\b/i;
+const ITALIAN_WORD_RE =
+  /\b(che|non|perché|perche|sempre|ancora|questo|questa|quello|quella|tutto|tutti|niente|nulla|amore|cuore|vita|mondo|notte|cielo|giorno|tempo|parole|occhi|mani|anima|dove|quando|senza|dentro|verso|sono|siamo|mio|mia|tuo|tua|suo|sua|nostro|voglio|posso|devo|anche)\b/gi;
+
+const PORTUGUESE_GENRE_RE = /\b(brazilian|sertanejo|mpb|bossa nova|funk carioca|pagode|forro|forró|axe|axé|lusophone|portuguese|brasil)\b/i;
+const PORTUGUESE_STRONG_TITLE_RE =
+  /\b(ai se eu te pego|evidências|evidencias|garota de ipanema|águas de março|aguas de marco|balada boa|tcherere|infiel|leão|leao|meu abrigo|tá ok|ta ok|vai malandra|show das poderosas|envolver remix|meio pá|meio pa|ei levante|mergulho|cheguei|saudade|coração|coracao|paixão|paixao|você|voce|não|então)\b/i;
+const PORTUGUESE_WORD_RE =
+  /\b(não|nao|você|voce|vocês|tudo|muito|mais|agora|hoje|sempre|nunca|ninguém|alguém|coração|saudade|paixão|meu|minha|seu|sua|comigo|contigo|pra|pelo|pela|ainda|então|assim|porque|quando|onde|quem|qual|fazer|dizer|querer|saber|ficar|estou|está|estão|somos|vai|vou|vamos|tenho|tinha|será)\b/gi;
+
+const SPANISH_GENRE_RE = /\b(latin|reggaeton|bachata|salsa|cumbia|mariachi|banda|corridos|urbano latino|trap latino|spanish|español|espanol)\b/i;
+const SPANISH_STRONG_TITLE_RE =
+  /\b(despacito|bailando|la camisa negra|la bicicleta|hawái|dakiti|tití me preguntó|titi me pregunto|mi gente|vivir mi vida|malas decisiones|nada de ti|me adora|gasolina|danza kuduro|bésame mucho|besame mucho|la tortura|ojalá|ojala|corazón|corazon|te quiero|te amo tanto)\b/i;
+const SPANISH_WORD_RE =
+  /\b(quiero|quieres|siempre|contigo|conmigo|también|tambien|nunca|nadie|todos|noche|vida|amor|besos|olvido|lágrimas|llorar|soledad|caminos|mañana|manana|ayer|corazón|corazon|nada|sobre|todo)\b/gi;
+
+const TURKISH_GENRE_RE = /\b(turkish|türkçe|turkce|arabesk|anatolian)\b/i;
+const TURKISH_WORD_RE =
+  /\b(şarkı|sarki|aşk|ask|kalbim|sevgi|gözlerin|gozlerin|hayat|dünya|yalnız|yalniz|gece|sabah|beni|seni|sana|bana|benim|senin|değil|degil|gibi|kadar|neden|nasıl|nasil|şimdi|simdi|yarın|bugün|olmaz|yoksun|gitme|gelme|unutma|özledim|ozledim|affet|öpücem|şımart|simarik|kuzu kuzu)\b/gi;
+
+const DUTCH_GENRE_RE = /\b(dutch|nederpop|nederlandstalig)\b/i;
+const DUTCH_WORD_RE =
+  /\b(liefde|hart|altijd|nooit|misschien|vandaag|morgen|zonder|samen|alleen|blijven|komen|gaan|kijken|weten|zeggen|waarom|wanneer|omdat|jij|jouw|mijn|zijn|haar|ons|onze|vanavond|gisteren|leven|dromen|sterren|wereld|regen|licht|donker|als het avond is)\b/gi;
+
+const POLISH_GENRE_RE = /\b(polish|polski|disco polo)\b/i;
+const POLISH_WORD_RE =
+  /\b(nie|jesteś|jestem|może|tylko|wszystko|nigdy|zawsze|miłość|serce|dzień|ciebie|mnie|twój|mój|gdzie|kiedy|dlaczego)\b/gi;
+
+const NORDIC_GENRE_RE = /\b(swedish|svensk|norwegian|norsk|danish|dansk|finnish|suomi|nordic)\b/i;
+const NORDIC_WORD_RE =
+  /\b(och|jag|dig|mig|min|din|kärlek|natt|himmel|stjärnor|sommar|hjärta|ikke|jeg|deg|meg|elsker|hjerte|føler|kjærlighet|tænd|taend|rakastan|sinua|sydän)\b/gi;
+
+const RUSSIAN_GENRE_RE = /\b(russian|russkiy|russkii)\b/i;
+const THAI_GENRE_RE = /\b(thai|t-pop|luk thung)\b/i;
+const VIETNAMESE_GENRE_RE = /\b(v-pop|vpop|vietnamese|vietnam)\b/i;
+const TAGALOG_GENRE_RE = /\b(opm|tagalog|pinoy|filipino|p-pop|ppop)\b/i;
+const TAGALOG_STRONG_TITLE_RE =
+  /\b(mahal kita|ikaw lamang|kathang isip|paubaya|binibini|paraluman|pasilyo|pantropiko|tadhana|kung di rin lang ikaw|puso ko)\b/i;
+const TAGALOG_WORD_RE =
+  /\b(ikaw|mahal|tadhana|hanggang|ngayon|bukas|kahapon|sinta|puso|hindi|naman|talaga|huwag|paalam|ako|iyo)\b/gi;
+
+const ROMANIAN_GENRE_RE = /\b(romanian|moldovan|manele|balkan)\b/i;
+const ROMANIAN_UNIQUE_RE = /[ăîșțĂÎȘȚ]/;
+const ROMANIAN_STRONG_TITLE_RE =
+  /\b(dragostea din tei|ma-ia-hii|numa numa|vrei sa pleci|sub pielea mea|eroina|strada ta|unde esti|in ochii tai|inima mea|fara tine|pentru tine)\b/i;
+const ROMANIAN_WORD_RE =
+  /\b(dragostea|dragoste|iubire|inima|pleci|tine|mine|tei|vrei|lumea|fara|pentru|unde|ochii|noapte|zile|sunt|esti|cand|daca|niciodata)\b/gi;
+
+const BILINGUAL_ARTIST_LANGUAGE_HINTS: Record<string, {
+  frenchTitleRe?: RegExp;
+  italianTitleRe?: RegExp;
+  spanishTitleRe?: RegExp;
+  portugueseTitleRe?: RegExp;
+}> = {
+  'celine dion': {
+    frenchTitleRe: /\b(pour que tu m'aimes|s'il suffisait|je sais pas|on ne change pas|d'eux|sous le vent|zora sourit|j'irai ou tu iras|j'irai où tu iras|encore un soir|l'amour existe encore)\b/i
+  },
+  'céline dion': {
+    frenchTitleRe: /\b(pour que tu m'aimes|s'il suffisait|je sais pas|on ne change pas|d'eux|sous le vent|zora sourit|j'irai ou tu iras|j'irai où tu iras|encore un soir|l'amour existe encore)\b/i
+  },
+  'maneskin': {
+    italianTitleRe: /\b(zitti e buoni|torna a casa|coraline|vent'anni|le parole lontane|morirò da re|moriro da re|l'altra dimensione|la paura del buio|mark chapman|la fine|il dono della vita)\b/i
+  },
+  'måneskin': {
+    italianTitleRe: /\b(zitti e buoni|torna a casa|coraline|vent'anni|le parole lontane|morirò da re|moriro da re|l'altra dimensione|la paura del buio|mark chapman|la fine|il dono della vita)\b/i
+  },
+  'shakira': {
+    spanishTitleRe: /\b(la tortura|suerte|ojos así|ojos asi|la bicicleta|chantaje|bzrp|monotonía|monotonia|te felicito|acróstico|acrostico|las mujeres ya no lloran|antología|antologia|estoy aquí|estoy aqui|pies descalzos|día de enero|dia de enero|cielo rojo|soltera)\b/i
+  },
+  'enrique iglesias': {
+    spanishTitleRe: /\b(bailando|el perdón|el perdon|súbeme la radio|subeme la radio|héroe|nunca te olvidaré|cuando me enamoro|loko|duele el corazón|duele el corazon)\b/i
+  },
+  'anitta': {
+    portugueseTitleRe: /\b(vai malandra|show das poderosas|bang|sua cara|deixa ele sofrer|zen|combatchy|bola rebola|onda diferente|funk rave|grip|joga pra lua|menina má|prepara)\b/i,
+    spanishTitleRe: /\b(envolver|bellaquita|downtown|machika|medellín|veneno)\b/i
+  }
+};
 
 const INDIAN_GENRE_RE =
   /\b(bollywood|hindi|indian|indipop|punjabi|tamil|telugu|malayalam|kannada|marathi|gujarati|bhojpuri|bhangra|tollywood|kollywood|filmi|desi|qawwali|hindustani|carnatic|devotional|bhajan|ghazal|sufi)\b/i;
@@ -518,7 +908,7 @@ export function getTimurSubcluster(
 }
 
 const TIMUR_DIALECT_PAIR_RE =
-  /\b(?:sa|ko|beta|ale|katong|kitorang|ngana|torang|dorang)\s+(?:su|tra|pu|pung|lelah|cinta|suka|sayang|rindu|kecewa|sunyi|menyerah|harus|janji|mau|bilang|tunggu|jaga|pergi|pigi|pulang|bale|sendiri|sandiri|tetap|percaya|masih|takut|rasa|coba|lupa|minta|stop|bosan|bukan|siapa|biasa|tenang|tau|tahu|kasih|salah|kalah|paksa|hati|hilang|setia|sakit|sedih|bahagia|manis|gila|main|dapat|punya)\b/i;
+  /\b(?:sa|ko|beta|ale|katong|kitorang|ngana|torang|dorang)\s+(?:(?:su|tra|pu)\s+[a-z]{3,}|pung|trada|lelah|cinta|suka|sayang|rindu|kecewa|sunyi|menyerah|harus|janji|mau|bilang|tunggu|jaga|pergi|pigi|pulang|bale|sendiri|sandiri|tetap|percaya|masih|takut|rasa|coba|lupa|minta|stop|bosan|bukan|siapa|biasa|tenang|tau|tahu|kasih|salah|kalah|paksa|hati|hilang|setia|sakit|sedih|bahagia|manis|gila|main|dapat|punya)\b/i;
 
 const PURE_ENGLISH_TITLE_WORD_RE =
   /\b(i|we|he|she|they|it|was|were|is|are|am|been|be|have|has|had|do|does|did|will|would|could|should|can|cant|dont|wont|the|with|your|you|my|me|from|into|love|night|dream|stay|back|turn|life|slow|dancing|dark|lights?|stuck|nobody|gets|lost|lose|losing|found|skyline|window|crack|rock|twenties|snooze|years?|tryna|never|always|forever|every|where|when|what|who|why|how|heart|baby|girl|boy|time|fire|rain|home|alone|away|still|just|only|even|down|out|off|tonight|without|holding|falling|running|waiting|thinking|feeling|missing|broken|better|beautiful|crazy|wild|sweet|sorry|goodbye|hello|world|stars?|moon|sun|sky|ocean|water|blood|tears?|smile|eyes|hands|mind|soul|body|kiss|touch|hold|walk|run|fly|die|live|cry|laugh|wait|want|need|know|feel|make|take|give|come|go|see|say|tell|leave|left|keep|let|stop|play|sing|dance|sleep|wake|remember|forget|believe|call|hurt|burn|save|fake|real|nothing|something|everything|someone|everyone)\b/gi;
@@ -544,7 +934,7 @@ const INDONESIAN_STRONG_TITLE_CUES =
   /\b(sayang|sayangku|sayangmu|cinta|cintaku|cintamu|rindu|rinduku|rindumu|hati|hatiku|hatimu|kenangan|kisah|tertawan|trakan|mendua|dirimu|diriku|sialnya|sempurna|kasih|separuh|monokrom|tujuh belas|berdua|bertahan|menunggu|selamanya|karena|jangan|terlalu|karna|jang|komang|tak segampang|sisa rasa|hilang tanpa bilang|tak ingin usai|pesan terakhir|penjaga hati|semata karenamu|berhenti berharap|seluruh nafas|cukup tahu|dan\.\.\.|kangen|negoro|angin|mendung|rungkad|ojo|lali|pulang|pesawat|bale|tabola|trada|nona|mamae|selow|laskar|pelangi|menangis|sial|satu bulan|mati-matian|berjalan|terlintas|bintang|senja|pelukan|bunga maaf|lampu merah|lampu kuning|teruntuk|ambang rindu|jiwa yang bersedih|asmalibrasi|teman tapi mesra|hampa|dawai|kejora|begadang|syantik|bertaut|sorai|cincin|mangu|runtuh|duka|akad|tampar|teramini|seumur hidup|kulepas|ikhlas|benci kusangka|emas hantaran|haruskah aku mati|perasaanku|berpisah|berbeza|mengerti|tungkek|mambaok|rabah|palaminan|padiah|bana|ciinan|takicuah|cundamani|kalih welasku|kartonyono|medot janji|pamer bojo|banyu langit|sewu kutho|stasiun balapan|klebus|wirang|sanes|nemen|pingal|dumes|satru|cidro|ambyar|tresno|bojo|layang kangen|lungiting asmoro|terluka|tersakiti|bersedih|kecewa|melupakan|meninggalkan|bertemu|terbelah|lesung pipi|teh hijau|jatuh suka|adu rayu|percuma|bawa dia kembali|anugerah terindah|bisa tanpamu|kumau dia|hanya rindu|jikalau kau cinta|bukan dia tapi aku|mama papa larang|rahasia hati|hapus aku|sumpah dan cinta|bila aku jatuh cinta|mau dibawa kemana|asal kau bahagia|pergi pagi pulang pagi|apa kabar sayang|dilema cinta|cinta dalam hati|demi waktu|pelan pelan saja|masih cinta|tanah airku|ruang rindu|sebelum cahaya|sandaran hati|permintaan hati|terlalu manis|ku tak bisa|andai aku bisa|untukku|kala cinta menggoda|seperti yang kau minta|lilin lilin kecil|haruskah ku mati|manusia bodoh|surga cinta|setengah hati|putri iklan|cari pacar lagi|cinta tak harus memiliki|betapa ku cinta|bukan cinta biasa|purnama merindu|mistikus cinta|risalah hati|aku milikmu|pupus|sephia|seberapa pantas|hari bersamanya|pemuja rahasia|walau habis terang|ada apa denganmu|mimpi yang sempurna|menghapus jejakmu|separuh aku|hidup untukmu|yang terdalam|tak lagi sama|semua tak sama|begitu indah|kasih tak sampai|mahadewi|kepastian yang ku tunggu|11 januari|nakal|bidadari tak bersayap|kekasih terhebat|teman bahagia|bersamamu|dari mata|pandangan pertama|dekat di hati|melepasmu|bersama bintang|kau masih kekasihku|terendap laraku|akhirnya ku menemukanmu|pura pura lupa|seamin tak seiman|luka yang kurindu|jodoh pasti bertemu|panah asmara|apalah arti menunggu|mantan terindah|tak berharap lagi|tak sanggup lagi|jangan hilangkan dia|aku baik saja|rumah ke rumah|evakuasi|evaluasi|secukupnya|berdansalah|usahakan lagi|seperti ini|belum sekarang|menantu sinting|kota ini tak sama|tanpamu|bergema|tiba-tiba jumat|cari jodoh|baik baik sayang|nenekku pahlawanku|bang toyib|ada gajah dibalik batu|emang dasar|tetap bertahan|kepingan hati|salam terakhir|putih putih melati|cinta bukan harta|kekasih bayangan|harus terpisah|seluruh cinta|bukan jodohnya|menjaga jodoh|sesi potret|dunia yang nanti|bersenja gurau|sebelah mata|puisi alam|kursi goyang|mari bercerita|buat aku tersenyum|sang penghibur|tunggu aku di jakarta|sesuatu yang indah|aku cinta dia|janji setia|cinta satukan kita|bertahan pergi|cari aku di bandung|hilang tapi ada|awal kisah)\b/i;
 
 const INDONESIAN_STRUCTURAL_WORD_RE =
-  /\b(aku|kamu|kau|kita|yang|tidak|tak|dengan|untuk|dari|pada|dalam|saat|jika|kalau|bila|lagi|sudah|belum|akan|harus|bisa|masih|pernah|selalu|hanya|cuma|tentang|tanpa|kembali|pergi|datang|hidup|mati|dunia|malam|pagi|hari|waktu|bulan|tahun|mata|jiwa|luka|rasa|kata|nama|wajah|suara|senyum|mimpi|janji|setia|teman|sahabat|kekasih|wanita|perempuan|lelaki|tuhan|surga|langit|bumi|hujan|laut|kota|rumah|jalan|lampu|bunga|matahari|cahaya|gelap|terang|sepi|sunyi|indah|cantik|manis|pahit|pedih|perih|sakit|hilang|hadir|tinggal|lepas|peluk|tangis|tawa|salah|jujur|bohong|percaya|ragu|takut|kuat|lelah|tenang|damai|benci|marah|cemburu|egois|sabar|rela|tega|bodoh|gila|mesra|seperti|begini|begitu|kenapa|mengapa|bagaimana|dimana|kemana|siapa|apa|semua|seluruh|setiap|seorang|sebuah|satu|dua|tiga|tujuh|seribu|sekali|terakhir|pertama|terbaik|terindah|terdalam|kini|nanti|dulu|baru|lama|esok|kemarin|sampai|hingga|walau|meski|namun|tapi|atau|dan|demi|biar|biarlah|semoga|tolong|mohon|usahakan|tinggalkan|lupakan|maafkan|lepaskan|mengerti|pahami|ingat|lupa|tahu|tau|mau|ingin|butuh|suka|harap|punya|milik|orang|lain|bukan|jadi|buat|sama|ini|itu|sini|sana|di|ke|ku|mu|nya|ora|iso|kowe|wes|wis|nganti|wengi|tanpo|udan|dalan|liyane|nan|indak|ndak|denai|uda|adiak|rancak|lamak|sa|ko|beta|ale|su|tra|trada|pung|pigi|bale|sampe|sandiri|kanapa|tamang|gandong|lebe|jang|deng|katong|ngana|torang|taong)\b/gi;
+  /\b(aku|kamu|kau|kita|yang|tidak|tak|dengan|untuk|dari|pada|dalam|saat|jika|kalau|bila|lagi|sudah|belum|akan|harus|bisa|masih|pernah|selalu|hanya|cuma|tentang|tanpa|kembali|pergi|datang|hidup|mati|dunia|malam|pagi|hari|waktu|bulan|tahun|mata|jiwa|luka|rasa|kata|nama|wajah|suara|senyum|mimpi|janji|setia|teman|sahabat|kekasih|wanita|perempuan|lelaki|tuhan|surga|langit|bumi|hujan|laut|kota|rumah|jalan|lampu|bunga|matahari|cahaya|gelap|terang|sepi|sunyi|indah|cantik|manis|pahit|pedih|perih|sakit|hilang|hadir|tinggal|lepas|peluk|tangis|tawa|salah|jujur|bohong|percaya|ragu|takut|kuat|lelah|tenang|damai|benci|marah|cemburu|egois|sabar|rela|tega|bodoh|gila|mesra|seperti|begini|begitu|kenapa|mengapa|bagaimana|dimana|kemana|siapa|apa|semua|seluruh|setiap|seorang|sebuah|satu|dua|tiga|tujuh|seribu|sekali|terakhir|pertama|terbaik|terindah|terdalam|kini|nanti|dulu|baru|lama|esok|kemarin|sampai|hingga|walau|meski|namun|tapi|atau|dan|demi|biar|biarlah|semoga|tolong|mohon|usahakan|tinggalkan|lupakan|maafkan|lepaskan|mengerti|pahami|ingat|lupa|tahu|tau|mau|ingin|butuh|suka|harap|punya|milik|orang|lain|bukan|jadi|buat|sama|ini|itu|sini|sana|nya|ora|iso|kowe|wes|wis|nganti|wengi|tanpo|udan|dalan|liyane|indak|ndak|denai|uda|adiak|rancak|lamak|beta|ale|trada|pung|pigi|bale|sampe|sandiri|kanapa|tamang|gandong|lebe|jang|deng|katong|ngana|torang|taong)\b/gi;
 
 const WORD_BOUNDARY_CACHE = new Map<string, RegExp>();
 
@@ -649,6 +1039,14 @@ function isArabicTrackSignal(
   albumLower: string,
   lyricSample: string
 ): boolean {
+  const titleLower = titleRaw.toLowerCase();
+  const isIndoIslamicArtist = [
+    'opick', 'haddad alwi', 'sulis', 'nissa sabyan', 'sabyan gambus',
+    'ai khodijah', 'veve zulfikar', 'raihan', 'rabbani', 'debu', 'wali', 'ungu'
+  ].some((kw) => isWordBoundaryMatch(artistLower, kw));
+  if (isIndoIslamicArtist || (hasIndonesianLexicalSignal(`${titleLower} ${albumLower}`) && !ARABIC_SCRIPT_RE.test(titleRaw))) {
+    return false;
+  }
   if (
     ARABIC_SCRIPT_RE.test(titleRaw) ||
     ARABIC_SCRIPT_RE.test(artistLower) ||
@@ -656,7 +1054,7 @@ function isArabicTrackSignal(
   ) {
     return true;
   }
-  const combined = `${genreLower} ${titleRaw.toLowerCase()} ${albumLower}`;
+  const combined = `${genreLower} ${titleLower} ${albumLower}`;
   if (ARABIC_GENRE_TITLE_RE.test(combined)) return true;
   if (
     SONIC_CLASS_PROFILES.arabic_middle_east.keywords.some((kw) =>
@@ -665,8 +1063,389 @@ function isArabicTrackSignal(
   ) {
     return true;
   }
-  if (lyricSample && ARABIC_SCRIPT_RE.test(lyricSample)) return true;
+  const primaryArtist = extractPrimaryArtist(artistLower);
+  const isWesternLegend =
+    SECULAR_TRAP_ARTISTS.has(primaryArtist) ||
+    SONIC_CLASS_PROFILES.classic_global_legend.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw));
+  if (lyricSample && !isWesternLegend && ARABIC_SCRIPT_RE.test(lyricSample)) return true;
   return false;
+}
+
+function isChristianCatholicWorshipSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleLower = titleRaw.toLowerCase();
+  const titleAlbum = `${titleLower} ${albumLower}`;
+  const isExplicitGenre = SACRED_CHRISTIAN_GENRE_RE.test(genreLower);
+
+  if (SECULAR_RELIGIOUS_PHRASE_TRAPS_RE.test(titleLower) && !isExplicitGenre) {
+    return false;
+  }
+  if (SECULAR_TRAP_ARTISTS.has(primaryArtist) && !isExplicitGenre) {
+    return false;
+  }
+  if (/\bhalleluj?ah?\b/i.test(titleLower) && !isExplicitGenre) {
+    const hasChristianArtist = SONIC_CLASS_PROFILES.sacred_christian_worship.keywords.some((kw) =>
+      isWordBoundaryMatch(artistLower, kw)
+    );
+    if (!hasChristianArtist) return false;
+  }
+  if (/\boceans\b/i.test(titleLower) && !/where feet may fail/i.test(titleAlbum) && !isExplicitGenre) {
+    if (!isWordBoundaryMatch(artistLower, 'hillsong')) return false;
+  }
+
+  if (isExplicitGenre) return true;
+  if (
+    SONIC_CLASS_PROFILES.sacred_christian_worship.keywords.some((kw) =>
+      kw === 'natashia nikita'
+        ? isWordBoundaryMatch(artistLower, 'natashia nikita')
+        : isWordBoundaryMatch(artistLower, kw)
+    )
+  ) {
+    return true;
+  }
+  if (SACRED_CHRISTIAN_TITLE_RE.test(titleAlbum)) return true;
+  return false;
+}
+
+function isIslamicSpiritualSignal(
+  titleRaw: string,
+  artistLower: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleAlbum = `${genreLower} ${titleRaw.toLowerCase()} ${albumLower}`;
+  if (ISLAMIC_SPIRITUAL_GENRE_TITLE_RE.test(titleAlbum)) return true;
+  return SONIC_CLASS_PROFILES.islamic_nasheed_spiritual.keywords.some((kw) =>
+    isWordBoundaryMatch(artistLower, kw)
+  );
+}
+
+function isHolidaySeasonalSignal(
+  titleRaw: string,
+  artistLower: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  if (HOLIDAY_SEASONAL_GENRE_RE.test(genreLower)) return true;
+  if (HOLIDAY_SEASONAL_TITLE_RE.test(`${titleRaw.toLowerCase()} ${albumLower}`)) return true;
+  return SONIC_CLASS_PROFILES.holiday_seasonal.keywords.some((kw) =>
+    isWordBoundaryMatch(artistLower, kw)
+  );
+}
+
+function isKidsFamilySignal(
+  titleRaw: string,
+  artistLower: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  if (KIDS_FAMILY_GENRE_RE.test(genreLower)) return true;
+  if (KIDS_FAMILY_TITLE_RE.test(`${titleRaw.toLowerCase()} ${albumLower}`)) return true;
+  return SONIC_CLASS_PROFILES.kids_family_nursery.keywords.some((kw) =>
+    isWordBoundaryMatch(artistLower, kw)
+  );
+}
+
+function isKoreanTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  lyricSample: string
+): boolean {
+  if (
+    genreLower.includes('k-pop') ||
+    genreLower.includes('kpop') ||
+    genreLower.includes('korean') ||
+    HANGUL_SCRIPT_RE.test(titleRaw) ||
+    HANGUL_SCRIPT_RE.test(artistLower) ||
+    HANGUL_SCRIPT_RE.test(lyricSample)
+  ) {
+    return true;
+  }
+  return SONIC_CLASS_PROFILES.kpop_idol.keywords.some((kw) =>
+    kw === 'seventeen'
+      ? primaryArtist === 'seventeen' && !hasIndonesianLexicalSignal(titleRaw.toLowerCase())
+      : isWordBoundaryMatch(artistLower, kw)
+  );
+}
+
+function isJapaneseTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  genreLower: string,
+  lyricSample: string
+): boolean {
+  if (
+    genreLower.includes('j-pop') ||
+    genreLower.includes('jpop') ||
+    genreLower.includes('anime') ||
+    genreLower.includes('city pop') ||
+    genreLower.includes('japanese') ||
+    JAPANESE_KANA_RE.test(titleRaw) ||
+    JAPANESE_KANA_RE.test(artistLower) ||
+    JAPANESE_KANA_RE.test(lyricSample)
+  ) {
+    return true;
+  }
+  return SONIC_CLASS_PROFILES.jpop_city_anime.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw));
+}
+
+function isChineseTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  genreLower: string,
+  albumLower: string,
+  lyricSample: string
+): boolean {
+  if (
+    JAPANESE_KANA_RE.test(titleRaw) ||
+    JAPANESE_KANA_RE.test(artistLower) ||
+    JAPANESE_KANA_RE.test(lyricSample)
+  ) {
+    return false;
+  }
+  const hasExplicitJpop =
+    genreLower.includes('j-pop') ||
+    genreLower.includes('jpop') ||
+    genreLower.includes('anime') ||
+    SONIC_CLASS_PROFILES.jpop_city_anime.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw));
+  if (
+    !hasExplicitJpop &&
+    (HANZI_SCRIPT_RE.test(titleRaw) ||
+      HANZI_SCRIPT_RE.test(artistLower) ||
+      HANZI_SCRIPT_RE.test(albumLower) ||
+      HANZI_SCRIPT_RE.test(lyricSample))
+  ) {
+    return true;
+  }
+  if (CHINESE_GENRE_RE.test(genreLower)) return true;
+  const extraChineseArtists = ['g.e.m.', 'deng ziqi', 'zhou jielun', 'lin junjie', 'chen yixun', 'xue zhiqian'];
+  if (
+    SONIC_CLASS_PROFILES.cpop_mandopop.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw)) ||
+    extraChineseArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))
+  ) {
+    return true;
+  }
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  if (CHINESE_ROMANIZED_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, CHINESE_ROMANIZED_WORD_RE) >= 2;
+}
+
+function isThaiTrackSignal(titleRaw: string, artistLower: string, genreLower: string): boolean {
+  if (THAI_SCRIPT_RE.test(titleRaw) || THAI_SCRIPT_RE.test(artistLower)) return true;
+  if (THAI_GENRE_RE.test(genreLower)) return true;
+  const thaiArtists = [
+    'jeff satur', 'bowkylion', 'three man down', 'tilly birds', 'ink waruntorn',
+    'bodyslam', 'nont tanont', '4eve', 'pp krit', 'billkin', 'polycat', 'palmy'
+  ];
+  return thaiArtists.some((kw) => isWordBoundaryMatch(artistLower, kw));
+}
+
+function isVietnameseTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (
+    VIETNAMESE_UNIQUE_RE.test(titleRaw) ||
+    VIETNAMESE_UNIQUE_RE.test(artistLower) ||
+    VIETNAMESE_UNIQUE_RE.test(albumLower)
+  ) {
+    return true;
+  }
+  if (VIETNAMESE_GENRE_RE.test(genreLower)) return true;
+  const vietArtists = [
+    'son tung m-tp', 'sơn tùng m-tp', 'hoang thuy linh', 'hoàng thùy linh',
+    'den vau', 'đen vâu', 'amee', 'mono', 'my tam', 'mỹ tâm', 'ha anh tuan', 'bich phuong', 'duc phuc'
+  ];
+  return vietArtists.some((kw) => isWordBoundaryMatch(artistLower, kw));
+}
+
+function isRussianTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (
+    CYRILLIC_SCRIPT_RE.test(titleRaw) ||
+    CYRILLIC_SCRIPT_RE.test(artistLower) ||
+    CYRILLIC_SCRIPT_RE.test(albumLower)
+  ) {
+    return true;
+  }
+  if (RUSSIAN_GENRE_RE.test(genreLower)) return true;
+  const russianArtists = ['miyagi', 'andy panda', 'zemfira', 'kino', 'basta', 'morgenshtern', 'anna asti', 'macan'];
+  return russianArtists.some((kw) => isWordBoundaryMatch(artistLower, kw));
+}
+
+function isTurkishTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (
+    TURKISH_UNIQUE_RE.test(titleRaw) ||
+    TURKISH_UNIQUE_RE.test(artistLower) ||
+    TURKISH_GENRE_RE.test(genreLower)
+  ) {
+    return true;
+  }
+  if (SONIC_CLASS_PROFILES.turkish_anatolian.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  return countUniqueRegexMatches(`${titleRaw.toLowerCase()} ${albumLower}`, TURKISH_WORD_RE) >= 2;
+}
+
+function isPolishTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (POLISH_UNIQUE_RE.test(titleRaw) || POLISH_UNIQUE_RE.test(artistLower) || POLISH_GENRE_RE.test(genreLower)) {
+    return true;
+  }
+  const polishArtists = ['sanah', 'dawid podsiadlo', 'dawid podsiadło', 'taco hemingway', 'vito bambino', 'sylwia grzeszczak'];
+  if (polishArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))) return true;
+  return countUniqueRegexMatches(`${titleRaw.toLowerCase()} ${albumLower}`, POLISH_WORD_RE) >= 2;
+}
+
+function isNordicTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (artistLower.includes('måneskin') || artistLower.includes('maneskin')) return false;
+  if (NORDIC_UNIQUE_RE.test(titleRaw) || NORDIC_UNIQUE_RE.test(artistLower) || NORDIC_GENRE_RE.test(genreLower)) {
+    return true;
+  }
+  const nordicArtists = ['veronica maggio', 'hakan hellstrom', 'håkan hellström', 'rasmus seebach', 'karpe', 'gilli'];
+  if (nordicArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))) return true;
+  return countUniqueRegexMatches(`${titleRaw.toLowerCase()} ${albumLower}`, NORDIC_WORD_RE) >= 2;
+}
+
+function isRomanianTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (ROMANIAN_UNIQUE_RE.test(titleRaw) || ROMANIAN_UNIQUE_RE.test(artistLower) || ROMANIAN_GENRE_RE.test(genreLower)) {
+    return true;
+  }
+  const romanianArtists = ['o-zone', 'ozone', 'haiducii', "carla's dreams", 'irina rimes', 'the motans', 'smiley', 'parazitii', 'bug mafia'];
+  if (romanianArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))) return true;
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  if (ROMANIAN_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, ROMANIAN_WORD_RE) >= 2;
+}
+
+function isGermanTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (titleRaw.includes('ß') || GERMAN_GENRE_RE.test(genreLower)) return true;
+  if (SONIC_CLASS_PROFILES.euro_german_pop.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  if (GERMAN_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, GERMAN_WORD_RE) >= 2;
+}
+
+function isFrenchTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  const bilingualHint = BILINGUAL_ARTIST_LANGUAGE_HINTS[primaryArtist];
+  if (bilingualHint?.frenchTitleRe) {
+    if (bilingualHint.frenchTitleRe.test(titleAlbum) || FRENCH_GENRE_RE.test(genreLower)) {
+      return true;
+    }
+    return countUniqueRegexMatches(titleAlbum, FRENCH_WORD_RE) >= 2;
+  }
+  if (FRENCH_GENRE_RE.test(genreLower)) return true;
+  if (SONIC_CLASS_PROFILES.euro_french_pop.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  if (FRENCH_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, FRENCH_WORD_RE) >= 3;
+}
+
+function isItalianTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  const bilingualHint = BILINGUAL_ARTIST_LANGUAGE_HINTS[primaryArtist];
+  if (bilingualHint?.italianTitleRe) {
+    if (bilingualHint.italianTitleRe.test(titleAlbum) || ITALIAN_GENRE_RE.test(genreLower)) {
+      return true;
+    }
+    return countUniqueRegexMatches(titleAlbum, ITALIAN_WORD_RE) >= 2;
+  }
+  if (ITALIAN_GENRE_RE.test(genreLower)) return true;
+  if (SONIC_CLASS_PROFILES.euro_italian_pop.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  if (ITALIAN_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, ITALIAN_WORD_RE) >= 2;
+}
+
+function isDutchTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (DUTCH_GENRE_RE.test(genreLower)) return true;
+  const dutchArtists = [
+    'suzan & freek', 'suzan en freek', 'snelle', 'flemming', 'roxy dekker',
+    'marco borsato', 'andre hazes', 'andré hazes', 'bløf', 'blof', 'acda en de munnik', 'antoon'
+  ];
+  if (dutchArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))) return true;
+  return countUniqueRegexMatches(`${titleRaw.toLowerCase()} ${albumLower}`, DUTCH_WORD_RE) >= 2;
+}
+
+function isPortugueseTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  const bilingualHint = BILINGUAL_ARTIST_LANGUAGE_HINTS[primaryArtist];
+  if (bilingualHint?.portugueseTitleRe) {
+    if (bilingualHint.portugueseTitleRe.test(titleAlbum) || PORTUGUESE_GENRE_RE.test(genreLower)) {
+      return true;
+    }
+  }
+  if (PORTUGUESE_GENRE_RE.test(genreLower)) return true;
+  if (SONIC_CLASS_PROFILES.brazil_lusophone.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  if (PORTUGUESE_UNIQUE_RE.test(titleRaw) && !SPANISH_UNIQUE_RE.test(titleRaw)) {
+    if (countUniqueRegexMatches(titleAlbum, PORTUGUESE_WORD_RE) >= 1 || PORTUGUESE_STRONG_TITLE_RE.test(titleAlbum)) {
+      return true;
+    }
+  }
+  if (PORTUGUESE_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, PORTUGUESE_WORD_RE) >= 2;
+}
+
+function isSpanishTrackSignal(
+  titleRaw: string,
+  artistLower: string,
+  primaryArtist: string,
+  genreLower: string,
+  albumLower: string
+): boolean {
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  const bilingualHint = BILINGUAL_ARTIST_LANGUAGE_HINTS[primaryArtist];
+  if (bilingualHint?.spanishTitleRe) {
+    if (bilingualHint.spanishTitleRe.test(titleAlbum) || SPANISH_GENRE_RE.test(genreLower)) {
+      return true;
+    }
+    return countUniqueRegexMatches(titleAlbum, SPANISH_WORD_RE) >= 2;
+  }
+  if (SPANISH_UNIQUE_RE.test(titleRaw) || SPANISH_GENRE_RE.test(genreLower)) return true;
+  if (SONIC_CLASS_PROFILES.latin_global.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+    return true;
+  }
+  if (SPANISH_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, SPANISH_WORD_RE) >= 2;
+}
+
+function isTagalogTrackSignal(titleRaw: string, artistLower: string, genreLower: string, albumLower: string): boolean {
+  if (TAGALOG_GENRE_RE.test(genreLower)) return true;
+  const opmArtists = [
+    'ben&ben', 'moira dela torre', 'bini', 'sb19', 'zack tabudlo', 'juan karlos',
+    'arthur nery', 'cup of joe', 'tj monterde', 'parokya ni edgar', 'eraserheads', 'silent sanctuary'
+  ];
+  if (opmArtists.some((kw) => isWordBoundaryMatch(artistLower, kw))) return true;
+  const titleAlbum = `${titleRaw.toLowerCase()} ${albumLower}`;
+  if (TAGALOG_STRONG_TITLE_RE.test(titleAlbum)) return true;
+  return countUniqueRegexMatches(titleAlbum, TAGALOG_WORD_RE) >= 2;
 }
 
 function hasIndonesianLexicalSignal(textLower: string): boolean {
@@ -751,7 +1530,7 @@ export function inferTrackLanguageRegion(
   const albumLower = String(track.album || '').toLowerCase();
   const lyricSample = getTrackLyricSample(track);
 
-  // 1. Indian / South Asian (checked FIRST so Bollywood/Hindi/Tamil/Telugu/Punjabi NEVER leak into Indonesian or English)
+  // 1. Indian / South Asian (checked FIRST so Bollywood/Hindi/Tamil/Telugu/Punjabi NEVER leak)
   if (isIndianTrackSignal(titleRaw, artistLower, genreLower, albumLower, lyricSample)) {
     return 'hi';
   }
@@ -761,82 +1540,84 @@ export function inferTrackLanguageRegion(
     return 'ar';
   }
 
-  // 3. K-Pop & J-Pop (checked BEFORE Indonesian so K-Pop SEVENTEEN never collides with Indonesian band Seventeen)
-  if (
-    genreLower.includes('k-pop') ||
-    genreLower.includes('kpop') ||
-    genreLower.includes('korean') ||
-    HANGUL_SCRIPT_RE.test(titleRaw) ||
-    HANGUL_SCRIPT_RE.test(lyricSample) ||
-    SONIC_CLASS_PROFILES.kpop_idol.keywords.some((kw) =>
-      kw === 'seventeen'
-        ? primaryArtist === 'seventeen' && !hasIndonesianLexicalSignal(titleLower)
-        : isWordBoundaryMatch(artistLower, kw)
-    )
-  ) {
+  // 3. K-Pop, J-Pop (Japanese Kana), and Chinese (Mandopop/Cantopop)
+  if (isKoreanTrackSignal(titleRaw, artistLower, primaryArtist, genreLower, lyricSample)) {
     return 'ko';
   }
-  if (
-    genreLower.includes('j-pop') ||
-    genreLower.includes('jpop') ||
-    genreLower.includes('anime') ||
-    genreLower.includes('city pop') ||
-    CJK_KANA_SCRIPT_RE.test(titleRaw) ||
-    CJK_KANA_SCRIPT_RE.test(lyricSample) ||
-    SONIC_CLASS_PROFILES.jpop_city_anime.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))
-  ) {
+  if (isJapaneseTrackSignal(titleRaw, artistLower, genreLower, lyricSample)) {
     return 'ja';
   }
+  if (isChineseTrackSignal(titleRaw, artistLower, genreLower, albumLower, lyricSample)) {
+    return 'zh';
+  }
 
-  // 4. Classical / Orchestral Instrumental (checked after Indian/Arabic so Bollywood OSTs like Jai Ho stay 'hi')
+  // 4. Asian & Eurasian Non-Latin Scripts (Thai, Vietnamese, Russian)
+  if (isThaiTrackSignal(titleRaw, artistLower, genreLower)) {
+    return 'th';
+  }
+  if (isVietnameseTrackSignal(titleRaw, artistLower, genreLower, albumLower)) {
+    return 'vi';
+  }
+  if (isRussianTrackSignal(titleRaw, artistLower, genreLower, albumLower)) {
+    return 'ru';
+  }
+
+  // 5. Classical / Orchestral Instrumental (checked before European Romance markers when pure classical score)
   if (
-    genreLower.includes('classical') ||
-    genreLower.includes('neoclassical') ||
-    genreLower.includes('orchestra') ||
-    (genreLower.includes('soundtrack') &&
-      !hasIndonesianLexicalSignal(`${titleLower} ${albumLower}`) &&
-      SONIC_CLASS_PROFILES.soundtrack_epic.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) ||
-    /\b(nocturne|sonata|concerto|prelude|etude|piano solo|symphony|opus|instrumental)\b/i.test(titleLower)
+    !isChristianCatholicWorshipSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower) &&
+    (genreLower.includes('classical') ||
+      genreLower.includes('neoclassical') ||
+      genreLower.includes('orchestra') ||
+      (genreLower.includes('soundtrack') &&
+        !hasIndonesianLexicalSignal(`${titleLower} ${albumLower}`) &&
+        SONIC_CLASS_PROFILES.soundtrack_epic.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) ||
+      /\b(nocturne|sonata|concerto|prelude|etude|piano solo|symphony|opus|instrumental)\b/i.test(titleLower))
   ) {
     return 'instrumental';
   }
 
-  // 5. Explicit Cyrillic / Thai / non-Indonesian European language scripts & cues
-  if (
-    CYRILLIC_SCRIPT_RE.test(titleRaw) ||
-    CYRILLIC_SCRIPT_RE.test(artistLower) ||
-    THAI_SCRIPT_RE.test(titleRaw) ||
-    THAI_SCRIPT_RE.test(artistLower)
-  ) {
-    return 'other';
-  }
-  if (
-    genreLower.includes('latin') ||
-    genreLower.includes('reggaeton') ||
-    SONIC_CLASS_PROFILES.latin_global.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))
-  ) {
-    return 'es';
-  }
-  if (
-    FOREIGN_NON_ID_TITLE_RE.test(`${titleLower} ${albumLower}`) &&
-    !genreLower.includes('indonesia') &&
-    !genreLower.includes('dangdut') &&
-    !genreLower.includes('koplo')
-  ) {
+  // 6. European, Turkish, Lusophone, Latin & OPM Languages (guarded against bilingual English tracks)
+  if (isTurkishTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'tr';
+  if (isPolishTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'pl';
+  if (isNordicTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'nordic';
+  if (isRomanianTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'ro';
+  if (isGermanTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'de';
+  if (isFrenchTrackSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower)) return 'fr';
+  if (isItalianTrackSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower)) return 'it';
+  if (isDutchTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'nl';
+  if (isPortugueseTrackSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower)) return 'pt';
+  if (isSpanishTrackSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower)) return 'es';
+  if (isTagalogTrackSignal(titleRaw, artistLower, genreLower, albumLower)) return 'tl';
+
+  if (GREEK_HEBREW_SCRIPT_RE.test(titleRaw) || GREEK_HEBREW_SCRIPT_RE.test(artistLower)) {
     return 'other';
   }
 
-  // 6. Indonesian / Nusantara / Melayu (Pop, Band, Indie, Dangdut/Koplo, Lagu Timur)
+  // 7. Indonesian / Nusantara / Melayu (Pop, Band, Indie, Dangdut/Koplo, Lagu Timur, Rohani/Sholawat ID)
   const isExplicitIndoGenre =
     genreLower.includes('indonesia') ||
-    /\bindo\s*(pop|rock|indie|folk|timur|hip|rap|band)\b/i.test(genreLower) ||
+    /\bindo\s*(pop|rock|indie|folk|timur|hip|rap|band|rohani|religi)\b/i.test(genreLower) ||
     genreLower.includes('dangdut') ||
     genreLower.includes('koplo') ||
     genreLower.includes('timur') ||
-    genreLower.includes('malay');
+    genreLower.includes('malay') ||
+    genreLower.includes('rohani') ||
+    genreLower.includes('sholawat') ||
+    genreLower.includes('religi') ||
+    genreLower.includes('kidung');
+
+  const isIndoSpiritualArtist = [
+    'jpcc worship', 'true worshippers', 'symphony worship', 'ndc worship', 'gms live',
+    'natashia nikita', 'maria shandi', 'franky sihombing', 'sari simorangkir', 'jacqlien celosse',
+    'sidney mohede', 'jonathan prawira', 'welyar kauntu', 'madah bakti', 'puji syukur',
+    'kidung jemaat', 'opick', 'haddad alwi', 'sulis', 'nissa sabyan', 'sabyan gambus',
+    'ai khodijah', 'veve zulfikar', 'raihan', 'rabbani', 'debu'
+  ].some((kw) => isWordBoundaryMatch(artistLower, kw));
 
   if (
     isExplicitIndoGenre ||
+    isIndoSpiritualArtist ||
+    /\b(kemenangan terjadi|sentuh hatiku|bagai rajawali|madah bakti|puji syukur|kidung jemaat|tombo ati)\b/i.test(`${titleLower} ${albumLower}`) ||
     hasIndonesianLexicalSignal(`${titleLower} ${albumLower}`) ||
     (Boolean(lyricSample) && hasIndonesianLexicalSignal(lyricSample)) ||
     Boolean(
@@ -853,6 +1634,13 @@ export function inferTrackLanguageRegion(
     return 'id';
   }
 
+  if (
+    FOREIGN_NON_ID_TITLE_RE.test(`${titleLower} ${albumLower}`) &&
+    !genreLower.includes('english')
+  ) {
+    return 'other';
+  }
+
   return 'en';
 }
 
@@ -867,7 +1655,21 @@ export function classifyTrackTier(
   const albumLower = String(track.album || '').toLowerCase();
   const lyricSample = getTrackLyricSample(track);
 
-  // 1. Indian / South Asian & Arabic isolated FIRST
+  // 1. Content Domain Isolation FIRST (Kids, Holiday, Christian/Catholic Worship, Islamic Spiritual)
+  if (isKidsFamilySignal(titleRaw, artistLower, genreLower, albumLower)) {
+    return SONIC_CLASS_PROFILES.kids_family_nursery;
+  }
+  if (isHolidaySeasonalSignal(titleRaw, artistLower, genreLower, albumLower)) {
+    return SONIC_CLASS_PROFILES.holiday_seasonal;
+  }
+  if (isChristianCatholicWorshipSignal(titleRaw, artistLower, primaryArtist, genreLower, albumLower)) {
+    return SONIC_CLASS_PROFILES.sacred_christian_worship;
+  }
+  if (isIslamicSpiritualSignal(titleRaw, artistLower, genreLower, albumLower)) {
+    return SONIC_CLASS_PROFILES.islamic_nasheed_spiritual;
+  }
+
+  // 2. Indian / South Asian & Arabic isolated strictly
   if (isIndianTrackSignal(titleRaw, artistLower, genreLower, albumLower, lyricSample)) {
     return SONIC_CLASS_PROFILES.indian_south_asian;
   }
@@ -875,7 +1677,7 @@ export function classifyTrackTier(
     return SONIC_CLASS_PROFILES.arabic_middle_east;
   }
 
-  // 2. Explicit instrumental / classical cues
+  // 3. Explicit instrumental / classical cues
   if (
     /\b(nocturne|sonata|concerto|prelude|etude|piano solo|symphony|opus|op\.\s*\d|instrumental)\b/.test(
       titleLower
@@ -884,40 +1686,33 @@ export function classifyTrackTier(
     return SONIC_CLASS_PROFILES.piano_neoclassical;
   }
 
-  // 3. K-Pop & J-Pop checked BEFORE Indonesian homonyms (fixes SEVENTEEN [K-Pop])
-  if (
-    genreLower.includes('k-pop') ||
-    genreLower.includes('kpop') ||
-    genreLower.includes('korean') ||
-    HANGUL_SCRIPT_RE.test(titleRaw)
-  ) {
-    return SONIC_CLASS_PROFILES.kpop_idol;
-  }
-  if (
-    genreLower.includes('j-pop') ||
-    genreLower.includes('jpop') ||
-    genreLower.includes('anime') ||
-    genreLower.includes('city pop') ||
-    CJK_KANA_SCRIPT_RE.test(titleRaw)
-  ) {
-    return SONIC_CLASS_PROFILES.jpop_city_anime;
-  }
-
-  // 4. Non-Indonesian artist profiles checked before homonym Indonesian names (e.g. Noah Kahan, Gigi Perez, SEVENTEEN)
-  for (const profile of Object.values(SONIC_CLASS_PROFILES)) {
-    if (INDONESIAN_CLASS_IDS.includes(profile.classId)) continue;
-    if (profile.classId === 'indian_south_asian' || profile.classId === 'arabic_middle_east') continue;
-    if (
-      profile.keywords.some((kw) => {
-        if (kw === 'seventeen' && hasIndonesianLexicalSignal(titleLower)) return false;
-        return isWordBoundaryMatch(artistLower, kw);
-      })
-    ) {
-      return profile;
-    }
+  // 4. Non-English Language & Cultural Region Isolation (checked cleanly before generic Pop)
+  const lang = inferTrackLanguageRegion(track);
+  switch (lang) {
+    case 'ko': return SONIC_CLASS_PROFILES.kpop_idol;
+    case 'ja': return SONIC_CLASS_PROFILES.jpop_city_anime;
+    case 'zh': return SONIC_CLASS_PROFILES.cpop_mandopop;
+    case 'fr': return SONIC_CLASS_PROFILES.euro_french_pop;
+    case 'de': return SONIC_CLASS_PROFILES.euro_german_pop;
+    case 'it': return SONIC_CLASS_PROFILES.euro_italian_pop;
+    case 'nl':
+    case 'pl':
+    case 'ro':
+    case 'nordic':
+    case 'ru': return SONIC_CLASS_PROFILES.euro_other_regional;
+    case 'tr': return SONIC_CLASS_PROFILES.turkish_anatolian;
+    case 'pt': return SONIC_CLASS_PROFILES.brazil_lusophone;
+    case 'es': return SONIC_CLASS_PROFILES.latin_global;
+    case 'th':
+    case 'vi':
+    case 'tl': return SONIC_CLASS_PROFILES.sea_thai_viet_opm;
+    case 'instrumental':
+      return genreLower.includes('soundtrack')
+        ? SONIC_CLASS_PROFILES.soundtrack_epic
+        : SONIC_CLASS_PROFILES.piano_neoclassical;
   }
 
-  // 5. Protected Indonesian artist matching (with homonym & foreign-title guards)
+  // 5. Protected Indonesian artist matching & Nusantara subgenres (when Indonesian or Eastern Indonesian cues apply)
   const matchedIndoProfile = matchesIndonesianArtistProfile(
     artistLower,
     primaryArtist,
@@ -930,46 +1725,49 @@ export function classifyTrackTier(
     return matchedIndoProfile;
   }
 
-  // 6. Eastern Indonesian (Lagu Timur) titles & genres
-  if (
-    TIMUR_TITLE_CUES.test(`${titleLower} ${albumLower}`) ||
-    TIMUR_DIALECT_PAIR_RE.test(`${titleLower} ${albumLower}`) ||
-    genreLower.includes('timur')
-  ) {
-    return SONIC_CLASS_PROFILES.indo_timur_hits;
-  }
-
-  // 7. Indonesian / Malay / Javanese / Minang titles or lyrics with generic 'Pop'/'Rock'/'Alternative' metadata
-  if (
-    hasIndonesianLexicalSignal(`${titleLower} ${albumLower}`) ||
-    (Boolean(lyricSample) && hasIndonesianLexicalSignal(lyricSample))
-  ) {
+  if (lang === 'id') {
+    if (
+      TIMUR_TITLE_CUES.test(`${titleLower} ${albumLower}`) ||
+      TIMUR_DIALECT_PAIR_RE.test(`${titleLower} ${albumLower}`) ||
+      genreLower.includes('timur')
+    ) {
+      return SONIC_CLASS_PROFILES.indo_timur_hits;
+    }
     if (genreLower.includes('dangdut') || genreLower.includes('koplo')) return SONIC_CLASS_PROFILES.indo_koplo_dangdut;
     if (genreLower.includes('indie') || genreLower.includes('folk')) return SONIC_CLASS_PROFILES.indo_indie_folk;
     if (genreLower.includes('rock') || genreLower.includes('band')) return SONIC_CLASS_PROFILES.indo_band_rock;
     return SONIC_CLASS_PROFILES.indo_pop_ballad;
   }
 
+  // 6. English / Global Secular Artist Profiles
+  const globalEnglishClassOrder: SonicClassId[] = [
+    'country_americana',
+    'reggae_afrobeats_dancehall',
+    'heavy_metal_hard',
+    'alt_indie_rock',
+    'hiphop_rap_trap',
+    'rnb_late_soul',
+    'electronic_dance_synth',
+    'jazz_blues_acoustic',
+    'classic_global_legend',
+    'piano_neoclassical',
+    'soundtrack_epic',
+    'modern_chart_pop'
+  ];
+  for (const cid of globalEnglishClassOrder) {
+    const profile = SONIC_CLASS_PROFILES[cid];
+    if (profile.keywords.some((kw) => isWordBoundaryMatch(artistLower, kw))) {
+      return profile;
+    }
+  }
+
+  // 7. Genre-based fallback inside English / Global
   const family = resolveGenreFamily(genreLower, artistLower, titleLower);
-  if (family === 'indian') return SONIC_CLASS_PROFILES.indian_south_asian;
-  if (family === 'arabic') return SONIC_CLASS_PROFILES.arabic_middle_east;
-  if (family === 'classical') {
-    return genreLower.includes('soundtrack')
-      ? SONIC_CLASS_PROFILES.soundtrack_epic
-      : SONIC_CLASS_PROFILES.piano_neoclassical;
-  }
-  if (family === 'indonesian') {
-    if (genreLower.includes('dangdut') || genreLower.includes('koplo')) return SONIC_CLASS_PROFILES.indo_koplo_dangdut;
-    if (genreLower.includes('indie') || genreLower.includes('folk')) return SONIC_CLASS_PROFILES.indo_indie_folk;
-    if (genreLower.includes('rock') || genreLower.includes('band')) return SONIC_CLASS_PROFILES.indo_band_rock;
-    return SONIC_CLASS_PROFILES.indo_pop_ballad;
-  }
-  if (family === 'kpop') return SONIC_CLASS_PROFILES.kpop_idol;
-  if (family === 'jpop') return SONIC_CLASS_PROFILES.jpop_city_anime;
+  if (family === 'country') return SONIC_CLASS_PROFILES.country_americana;
+  if (family === 'afrobeats') return SONIC_CLASS_PROFILES.reggae_afrobeats_dancehall;
   if (family === 'rnb') return SONIC_CLASS_PROFILES.rnb_late_soul;
   if (family === 'hiphop') return SONIC_CLASS_PROFILES.hiphop_rap_trap;
   if (family === 'electronic') return SONIC_CLASS_PROFILES.electronic_dance_synth;
-  if (family === 'latin') return SONIC_CLASS_PROFILES.latin_global;
   if (family === 'jazz' || family === 'acoustic') return SONIC_CLASS_PROFILES.jazz_blues_acoustic;
   if (family === 'rock') {
     return genreLower.includes('metal') || genreLower.includes('punk') || (track.bpm || 0) >= 148
@@ -980,21 +1778,35 @@ export function classifyTrackTier(
 }
 
 const GENRE_COMPATIBILITY: Record<GenreFamily, GenreFamily[]> = {
-  pop: ['rnb', 'kpop', 'jpop', 'electronic', 'latin'],
+  pop: ['rnb', 'electronic', 'acoustic'],
   rock: ['acoustic', 'pop', 'electronic'],
-  hiphop: ['rnb', 'electronic', 'pop', 'latin'],
-  electronic: ['pop', 'hiphop', 'jpop', 'kpop'],
-  rnb: ['pop', 'hiphop', 'jazz'],
-  kpop: ['pop', 'electronic', 'rnb', 'jpop'],
-  jpop: ['pop', 'electronic', 'kpop', 'rock'],
+  hiphop: ['rnb', 'electronic', 'pop'],
+  electronic: ['pop', 'hiphop', 'rock'],
+  rnb: ['pop', 'hiphop', 'jazz', 'afrobeats'],
+  kpop: ['kpop'],
+  jpop: ['jpop'],
+  cpop: ['cpop'],
   indonesian: ['indonesian'],
   indian: ['indian'],
   arabic: ['arabic'],
-  latin: ['pop', 'hiphop', 'rnb'],
-  acoustic: ['pop', 'rock', 'jazz'],
+  latin: ['latin'],
+  french: ['french'],
+  german: ['german'],
+  italian: ['italian'],
+  european: ['european'],
+  turkish: ['turkish'],
+  brazilian: ['brazilian'],
+  sea: ['sea'],
+  country: ['country', 'acoustic'],
+  afrobeats: ['afrobeats', 'rnb'],
+  worship: ['worship'],
+  nasheed: ['nasheed'],
+  holiday: ['holiday'],
+  kids: ['kids'],
+  acoustic: ['pop', 'rock', 'jazz', 'country'],
   jazz: ['rnb', 'acoustic', 'classical'],
-  classical: ['jazz', 'acoustic'],
-  global: ['pop', 'latin', 'acoustic']
+  classical: ['classical'],
+  global: ['afrobeats', 'rnb', 'pop']
 };
 
 export function extractPrimaryArtist(artist: string): string {
@@ -1010,10 +1822,23 @@ export function resolveGenreFamily(genre: string, artist = '', title = ''): Genr
   const t = String(title || '').toLowerCase();
   const primary = extractPrimaryArtist(artist);
 
+  if (isKidsFamilySignal(title, a, g, '')) return 'kids';
+  if (isHolidaySeasonalSignal(title, a, g, '')) return 'holiday';
+  if (isChristianCatholicWorshipSignal(title, a, primary, g, '')) return 'worship';
+  if (isIslamicSpiritualSignal(title, a, g, '')) return 'nasheed';
   if (isIndianTrackSignal(title, a, g, '', '')) return 'indian';
   if (isArabicTrackSignal(title, a, g, '', '')) return 'arabic';
+
   if (g.includes('k-pop') || g.includes('kpop') || g.includes('korean')) return 'kpop';
   if (g.includes('j-pop') || g.includes('jpop') || g.includes('anime') || g.includes('city pop')) return 'jpop';
+  if (CHINESE_GENRE_RE.test(g) || isChineseTrackSignal(title, a, g, '', '')) return 'cpop';
+  if (isFrenchTrackSignal(title, a, primary, g, '')) return 'french';
+  if (isGermanTrackSignal(title, a, g, '')) return 'german';
+  if (isItalianTrackSignal(title, a, primary, g, '')) return 'italian';
+  if (isTurkishTrackSignal(title, a, g, '')) return 'turkish';
+  if (isPortugueseTrackSignal(title, a, primary, g, '')) return 'brazilian';
+  if (isThaiTrackSignal(title, a, g) || isVietnameseTrackSignal(title, a, g, '') || isTagalogTrackSignal(title, a, g, '')) return 'sea';
+  if (isRomanianTrackSignal(title, a, g, '') || isDutchTrackSignal(title, a, g, '') || isPolishTrackSignal(title, a, g, '') || isNordicTrackSignal(title, a, g, '') || isRussianTrackSignal(title, a, g, '')) return 'european';
 
   if (
     g.includes('indonesia') ||
@@ -1027,12 +1852,14 @@ export function resolveGenreFamily(genre: string, artist = '', title = ''): Genr
   ) {
     return 'indonesian';
   }
+  if (g.includes('country') || g.includes('americana') || g.includes('bluegrass') || SONIC_CLASS_PROFILES.country_americana.keywords.some((kw) => isWordBoundaryMatch(a, kw))) return 'country';
+  if (g.includes('afrobeat') || g.includes('reggae') || g.includes('dancehall') || SONIC_CLASS_PROFILES.reggae_afrobeats_dancehall.keywords.some((kw) => isWordBoundaryMatch(a, kw))) return 'afrobeats';
   if (g.includes('hip') || g.includes('rap') || g.includes('trap')) return 'hiphop';
   if (g.includes('r&b') || g.includes('rnb') || g.includes('soul')) return 'rnb';
   if (g.includes('edm') || g.includes('synth') || g.includes('techno') || g.includes('house') || g.includes('electro') || g.includes('ambient') || g.includes('lo-fi') || g.includes('lofi')) return 'electronic';
   if (g.includes('rock') || g.includes('metal') || g.includes('punk') || g.includes('grunge') || g.includes('alt')) return 'rock';
-  if (g.includes('latin') || g.includes('reggaeton') || g.includes('salsa')) return 'latin';
-  if (g.includes('folk') || g.includes('country') || g.includes('acoustic') || g.includes('indie')) return 'acoustic';
+  if (g.includes('latin') || g.includes('reggaeton') || g.includes('salsa') || isSpanishTrackSignal(title, a, primary, g, '')) return 'latin';
+  if (g.includes('folk') || g.includes('acoustic') || g.includes('indie')) return 'acoustic';
   if (g.includes('jazz') || g.includes('blues')) return 'jazz';
   if (g.includes('classical') || g.includes('neoclassical') || g.includes('soundtrack') || g.includes('orchestra')) return 'classical';
   if (g.includes('global') || g.includes('world') || g.includes('afro')) return 'global';
@@ -1165,6 +1992,42 @@ export function estimateAudioFeatures(
       break;
     case 'arabic_middle_east':
       base = { energy: 0.62, valence: 0.56, danceability: 0.64, acousticness: 0.42, instrumentalness: 0.04 };
+      break;
+    case 'sacred_christian_worship':
+      base = { energy: 0.52, valence: 0.68, danceability: 0.42, acousticness: 0.56, instrumentalness: 0.04 };
+      break;
+    case 'islamic_nasheed_spiritual':
+      base = { energy: 0.48, valence: 0.66, danceability: 0.50, acousticness: 0.60, instrumentalness: 0.03 };
+      break;
+    case 'holiday_seasonal':
+      base = { energy: 0.60, valence: 0.84, danceability: 0.66, acousticness: 0.52, instrumentalness: 0.03 };
+      break;
+    case 'kids_family_nursery':
+      base = { energy: 0.72, valence: 0.92, danceability: 0.82, acousticness: 0.44, instrumentalness: 0.02 };
+      break;
+    case 'cpop_mandopop':
+      base = { energy: 0.54, valence: 0.46, danceability: 0.58, acousticness: 0.48, instrumentalness: 0.03 };
+      break;
+    case 'euro_french_pop':
+    case 'euro_italian_pop':
+      base = { energy: 0.66, valence: 0.56, danceability: 0.70, acousticness: 0.30, instrumentalness: 0.03 };
+      break;
+    case 'euro_german_pop':
+    case 'euro_other_regional':
+    case 'turkish_anatolian':
+      base = { energy: 0.72, valence: 0.62, danceability: 0.74, acousticness: 0.24, instrumentalness: 0.03 };
+      break;
+    case 'brazil_lusophone':
+      base = { energy: 0.76, valence: 0.76, danceability: 0.82, acousticness: 0.30, instrumentalness: 0.02 };
+      break;
+    case 'sea_thai_viet_opm':
+      base = { energy: 0.60, valence: 0.54, danceability: 0.64, acousticness: 0.40, instrumentalness: 0.02 };
+      break;
+    case 'country_americana':
+      base = { energy: 0.62, valence: 0.60, danceability: 0.60, acousticness: 0.62, instrumentalness: 0.03 };
+      break;
+    case 'reggae_afrobeats_dancehall':
+      base = { energy: 0.76, valence: 0.78, danceability: 0.88, acousticness: 0.22, instrumentalness: 0.02 };
       break;
     case 'rnb_late_soul':
       base = { energy: 0.50, valence: 0.40, danceability: 0.68, acousticness: 0.38, instrumentalness: 0.05 };
@@ -1300,6 +2163,8 @@ export const MUSIC_FLAG_DIMENSIONS: readonly MusicFlagDimension[] = [
   'language_region',
   'regional_scene',
   'sonic_class',
+  'content_domain',
+  'cultural_region',
   'primary_genre',
   'subgenre_style',
   'tempo_tier',
@@ -1326,20 +2191,22 @@ export const MUSIC_FLAG_DIMENSIONS: readonly MusicFlagDimension[] = [
 ] as const;
 
 const MULTI_FLAG_WEIGHTS: Record<MusicFlagDimension, number> = {
-  language_region: 0.13,
-  regional_scene: 0.11,
-  sonic_class: 0.09,
-  co_listen_cluster: 0.11,
+  language_region: 0.12,
+  regional_scene: 0.10,
+  sonic_class: 0.08,
+  content_domain: 0.14,
+  cultural_region: 0.11,
+  co_listen_cluster: 0.10,
   primary_genre: 0.03,
-  subgenre_style: 0.08,
-  tempo_tier: 0.05,
-  energy_level: 0.06,
-  mood_valence: 0.06,
+  subgenre_style: 0.07,
+  tempo_tier: 0.045,
+  energy_level: 0.055,
+  mood_valence: 0.055,
   danceability_tier: 0.03,
-  acoustic_profile: 0.04,
+  acoustic_profile: 0.035,
   vocal_presence: 0.03,
-  vocal_delivery: 0.03,
-  instrumentation_core: 0.04,
+  vocal_delivery: 0.025,
+  instrumentation_core: 0.035,
   era_decade: 0.025,
   // Popularity, viral momentum, and catalog provenance are scored directionally (hits > deep cuts), not by equality
   popularity_tier: 0,
@@ -1347,8 +2214,8 @@ const MULTI_FLAG_WEIGHTS: Record<MusicFlagDimension, number> = {
   catalog_provenance: 0,
   release_format: 0.02,
   lyric_theme: 0.025,
-  listening_context: 0.035,
-  rhythm_feel: 0.045,
+  listening_context: 0.03,
+  rhythm_feel: 0.04,
   production_polish: 0.015,
   explicit_rating: 0.005,
   duration_bucket: 0.01,
@@ -1409,6 +2276,20 @@ export function estimateTrackBpm(
     case 'jpop_city_anime': base = 132; break;
     case 'indo_koplo_dangdut': base = 138; break;
     case 'heavy_metal_hard': base = 148; break;
+    case 'sacred_christian_worship': base = 78; break;
+    case 'islamic_nasheed_spiritual': base = 92; break;
+    case 'holiday_seasonal': base = 108; break;
+    case 'kids_family_nursery': base = 116; break;
+    case 'cpop_mandopop': base = 92; break;
+    case 'euro_french_pop': base = 112; break;
+    case 'euro_german_pop': base = 120; break;
+    case 'euro_italian_pop': base = 108; break;
+    case 'euro_other_regional': base = 122; break;
+    case 'turkish_anatolian': base = 108; break;
+    case 'brazil_lusophone': base = 114; break;
+    case 'sea_thai_viet_opm': base = 104; break;
+    case 'country_americana': base = 106; break;
+    case 'reggae_afrobeats_dancehall': base = 104; break;
   }
   if (/\b(acoustic|unplugged|ballad|slowed|lullaby)\b/.test(titleLower)) {
     base = Math.max(64, base - 14);
@@ -1418,8 +2299,47 @@ export function estimateTrackBpm(
   return base;
 }
 
+function resolveContentDomain(tier: SonicClassProfile): string {
+  if (tier.classId === 'sacred_christian_worship') return 'sacred_christian';
+  if (tier.classId === 'islamic_nasheed_spiritual') return 'islamic_spiritual';
+  if (tier.classId === 'holiday_seasonal') return 'holiday_seasonal';
+  if (tier.classId === 'kids_family_nursery') return 'kids_family';
+  if (tier.isInstrumental) return 'instrumental_classical';
+  return 'secular_general';
+}
+
+function resolveCulturalRegion(lang: TrackLanguageRegion, classId: SonicClassId): string {
+  if (lang === 'id') {
+    return classId === 'indo_timur_hits' ? 'indonesia_timur' : 'indonesia_nusantara';
+  }
+  switch (lang) {
+    case 'zh': return 'greater_china';
+    case 'ko': return 'korea';
+    case 'ja': return 'japan';
+    case 'fr': return 'western_europe_fr';
+    case 'de':
+    case 'nl': return 'central_europe_de';
+    case 'it': return 'southern_europe_it';
+    case 'pl':
+    case 'ro':
+    case 'nordic':
+    case 'ru': return 'eastern_northern_europe';
+    case 'tr': return 'turkiye_anatolia';
+    case 'es': return 'latin_hispanic';
+    case 'pt': return 'lusophone_brazil';
+    case 'th':
+    case 'vi':
+    case 'tl': return 'southeast_asia';
+    case 'hi': return 'south_asia_india';
+    case 'ar': return 'mena_arabic';
+    case 'instrumental': return 'classical_universal';
+    case 'en': return 'anglosphere_global';
+    default: return 'global_regional';
+  }
+}
+
 /**
- * Computes 24 orthogonal, real-world musical flags for every track (across all federated
+ * Computes 28 orthogonal, real-world musical flags for every track (across all federated
  * global catalogs and local studio masters) so similarity never relies on 1 single genre tag.
  */
 export function computeTrackMusicFlags(
@@ -1441,18 +2361,37 @@ export function computeTrackMusicFlags(
   const vec = estimateAudioFeatures({ ...track, bpm });
   const dur = track.duration > 0 ? track.duration : 210;
 
-  // 1. regional_scene
+  // 1. regional_scene & cultural_region & content_domain
+  const contentDomain = resolveContentDomain(tier);
+  const culturalRegion = resolveCulturalRegion(lang, tier.classId);
+
   let regionalScene = 'global_crossover';
   if (lang === 'id') {
-    if (tier.classId === 'indo_timur_hits') regionalScene = 'indo_timur';
+    if (tier.classId === 'sacred_christian_worship') regionalScene = 'indo_rohani';
+    else if (tier.classId === 'islamic_nasheed_spiritual') regionalScene = 'indo_religi_sholawat';
+    else if (tier.classId === 'indo_timur_hits') regionalScene = 'indo_timur';
     else if (tier.classId === 'indo_koplo_dangdut' || JAWA_KOPLO_CUES.test(fullText)) regionalScene = 'indo_jawa_koplo';
     else if (MINANG_MELAYU_CUES.test(fullText)) regionalScene = 'indo_minang_melayu';
     else if (tier.classId === 'indo_indie_folk') regionalScene = 'indo_indie_senja';
     else if (tier.classId === 'indo_band_rock') regionalScene = 'indo_band_classic';
     else regionalScene = 'indo_jakarta_pop';
-  } else if (lang === 'ko') regionalScene = 'kpop_seoul';
+  } else if (lang === 'zh') regionalScene = 'cpop_mandopop';
+  else if (lang === 'ko') regionalScene = 'kpop_seoul';
   else if (lang === 'ja') regionalScene = 'jpop_tokyo';
+  else if (lang === 'fr') regionalScene = 'euro_france';
+  else if (lang === 'de') regionalScene = 'euro_dach_germany';
+  else if (lang === 'it') regionalScene = 'euro_italy_sanremo';
+  else if (lang === 'nl') regionalScene = 'euro_netherlands';
+  else if (lang === 'pl') regionalScene = 'euro_poland';
+  else if (lang === 'ro') regionalScene = 'euro_romania_balkan';
+  else if (lang === 'nordic') regionalScene = 'euro_nordics';
+  else if (lang === 'ru') regionalScene = 'euro_russia_cis';
+  else if (lang === 'tr') regionalScene = 'turkiye_istanbul';
+  else if (lang === 'pt') regionalScene = 'brazil_lusophone';
   else if (lang === 'es') regionalScene = 'latin_urbano';
+  else if (lang === 'th') regionalScene = 'sea_thailand';
+  else if (lang === 'vi') regionalScene = 'sea_vietnam';
+  else if (lang === 'tl') regionalScene = 'sea_philippines_opm';
   else if (lang === 'hi') regionalScene = 'bollywood_south_asia';
   else if (lang === 'ar') regionalScene = 'arabic_mena';
   else if (lang === 'instrumental') regionalScene = 'classical_europe';
@@ -1465,6 +2404,20 @@ export function computeTrackMusicFlags(
   switch (tier.classId) {
     case 'piano_neoclassical': subgenreStyle = 'neoclassical_piano'; break;
     case 'soundtrack_epic': subgenreStyle = 'orchestral_score'; break;
+    case 'sacred_christian_worship': subgenreStyle = lang === 'id' ? 'indo_christian_worship' : 'christian_catholic_worship'; break;
+    case 'islamic_nasheed_spiritual': subgenreStyle = lang === 'id' ? 'indo_sholawat_religi' : 'islamic_nasheed'; break;
+    case 'holiday_seasonal': subgenreStyle = 'holiday_christmas_classic'; break;
+    case 'kids_family_nursery': subgenreStyle = 'kids_family_songs'; break;
+    case 'cpop_mandopop': subgenreStyle = 'mandopop_cantopop'; break;
+    case 'euro_french_pop': subgenreStyle = 'french_pop_chanson'; break;
+    case 'euro_german_pop': subgenreStyle = 'german_pop_schlager'; break;
+    case 'euro_italian_pop': subgenreStyle = 'italian_pop_canzone'; break;
+    case 'euro_other_regional': subgenreStyle = `european_regional_${lang}`; break;
+    case 'turkish_anatolian': subgenreStyle = 'turkish_pop_anatolian'; break;
+    case 'brazil_lusophone': subgenreStyle = 'brazilian_sertanejo_mpb'; break;
+    case 'sea_thai_viet_opm': subgenreStyle = `sea_hits_${lang}`; break;
+    case 'country_americana': subgenreStyle = 'country_americana'; break;
+    case 'reggae_afrobeats_dancehall': subgenreStyle = 'afrobeats_reggae'; break;
     case 'indo_timur_hits':
       subgenreStyle =
         timurSubcluster === 'timur_party_viral'
@@ -1478,7 +2431,7 @@ export function computeTrackMusicFlags(
     case 'indo_indie_folk': subgenreStyle = 'indie_folk_alt'; break;
     case 'indo_koplo_dangdut': subgenreStyle = 'dangdut_koplo'; break;
     case 'indian_south_asian': subgenreStyle = genreLower.includes('punjabi') ? 'punjabi_bhangra' : 'bollywood_filmi'; break;
-    case 'arabic_middle_east': subgenreStyle = 'arabic_pop_nasheed'; break;
+    case 'arabic_middle_east': subgenreStyle = 'arabic_pop_classic'; break;
     case 'rnb_late_soul': subgenreStyle = 'alt_rnb_soul'; break;
     case 'classic_global_legend': subgenreStyle = 'classic_anthem'; break;
     case 'kpop_idol': subgenreStyle = 'kpop_dance_pop'; break;
@@ -1646,7 +2599,10 @@ export function computeTrackMusicFlags(
     else if (regionalScene === 'indo_minang_melayu') dialectScript = 'latin_minang';
     else dialectScript = 'latin_id';
   } else if (HANGUL_SCRIPT_RE.test(titleRaw) || lang === 'ko') dialectScript = 'hangul_ko';
-  else if (CJK_KANA_SCRIPT_RE.test(titleRaw) || lang === 'ja') dialectScript = 'kana_kanji_ja';
+  else if (JAPANESE_KANA_RE.test(titleRaw) || lang === 'ja') dialectScript = 'kana_kanji_ja';
+  else if (HANZI_SCRIPT_RE.test(titleRaw) || lang === 'zh') dialectScript = 'hanzi_zh';
+  else if (CYRILLIC_SCRIPT_RE.test(titleRaw) || lang === 'ru') dialectScript = 'cyrillic_ru';
+  else if (THAI_SCRIPT_RE.test(titleRaw) || lang === 'th') dialectScript = 'thai_th';
   else if (INDIC_SCRIPT_RE.test(titleRaw) || lang === 'hi') dialectScript = 'indic_hi';
   else if (ARABIC_SCRIPT_RE.test(titleRaw) || lang === 'ar') dialectScript = 'arabic_ar';
 
@@ -1680,7 +2636,7 @@ export function computeTrackMusicFlags(
     }
   }
 
-  // 26. co_listen_cluster (Spotify-style collaborative listening neighborhood)
+  // 26. co_listen_cluster (collaborative listening neighborhood)
   let coListenCluster = 'global_pop_chart';
   switch (tier.classId) {
     case 'indo_timur_hits':
@@ -1692,6 +2648,20 @@ export function computeTrackMusicFlags(
     case 'indo_indie_folk': coListenCluster = 'indo_senja_indie'; break;
     case 'indo_band_rock': coListenCluster = 'indo_band_2000s'; break;
     case 'indo_koplo_dangdut': coListenCluster = 'indo_koplo_jawa'; break;
+    case 'sacred_christian_worship': coListenCluster = lang === 'id' ? 'indo_rohani_worship' : 'christian_catholic_worship'; break;
+    case 'islamic_nasheed_spiritual': coListenCluster = lang === 'id' ? 'indo_sholawat_religi' : 'islamic_nasheed_world'; break;
+    case 'holiday_seasonal': coListenCluster = 'holiday_seasonal_classics'; break;
+    case 'kids_family_nursery': coListenCluster = 'kids_family_songs'; break;
+    case 'cpop_mandopop': coListenCluster = 'cpop_mandopop_hits'; break;
+    case 'euro_french_pop': coListenCluster = 'euro_french_hits'; break;
+    case 'euro_german_pop': coListenCluster = 'euro_german_hits'; break;
+    case 'euro_italian_pop': coListenCluster = 'euro_italian_hits'; break;
+    case 'euro_other_regional': coListenCluster = `euro_regional_${lang}`; break;
+    case 'turkish_anatolian': coListenCluster = 'turkish_hits'; break;
+    case 'brazil_lusophone': coListenCluster = 'brazil_lusophone_hits'; break;
+    case 'sea_thai_viet_opm': coListenCluster = `sea_hits_${lang}`; break;
+    case 'country_americana': coListenCluster = 'country_americana_hits'; break;
+    case 'reggae_afrobeats_dancehall': coListenCluster = 'afrobeats_reggae_hits'; break;
     case 'rnb_late_soul': coListenCluster = 'rnb_late_night'; break;
     case 'classic_global_legend': coListenCluster = 'classic_anthem_era'; break;
     case 'kpop_idol': coListenCluster = 'kpop_hits'; break;
@@ -1713,6 +2683,8 @@ export function computeTrackMusicFlags(
     language_region: lang,
     regional_scene: regionalScene,
     sonic_class: tier.classId,
+    content_domain: contentDomain,
+    cultural_region: culturalRegion,
     primary_genre: family,
     subgenre_style: subgenreStyle,
     tempo_tier: tempoTier,
@@ -1852,24 +2824,32 @@ export function scoreCandidateTrack(
     score -= 110;
   }
 
-  // 0b. Strict Language / Market Isolation (zero Indian/Arabic/foreign drift from Indonesian or English seeds)
+  // 0b. Content Domain Wall (Christian/Catholic Worship, Islamic Spiritual, Holiday, Kids NEVER mix with secular pop)
+  if (seedFlags.dimensions.content_domain !== candFlags.dimensions.content_domain) {
+    score -= 950;
+  }
+
+  // 0c. Strict 23-Language / Cultural Region Isolation (no cross-language drift anywhere)
   if (seedLang === candLang) {
-    score += seedLang === 'en' ? 16 : 42;
-  } else if (
-    seedLang === 'id' ||
-    seedLang === 'hi' ||
-    seedLang === 'ar' ||
-    candLang === 'hi' ||
-    candLang === 'ar' ||
-    candLang === 'other'
+    score += seedLang === 'en' ? 18 : 44;
+  } else {
+    score -= 750;
+  }
+
+  // 0d. Contrast Guard within English catalog (Country / Heavy Metal <-> Pop / R&B / Hip-Hop)
+  if (
+    seedLang === 'en' &&
+    candLang === 'en' &&
+    candClass.classId !== seedClass.classId &&
+    !seedClass.compatibleClasses.includes(candClass.classId) &&
+    (ENGLISH_SUBGENRE_CONSTRAST_CLASSES.has(seedClass.classId) ||
+      ENGLISH_SUBGENRE_CONSTRAST_CLASSES.has(candClass.classId)) &&
+    (seedClass.classId === 'heavy_metal_hard' ||
+      candClass.classId === 'heavy_metal_hard' ||
+      seedClass.classId === 'country_americana' ||
+      candClass.classId === 'country_americana')
   ) {
-    score -= 600;
-  } else if (seedLang !== 'en' && seedLang !== 'instrumental') {
-    const userBridgesLanguage = (state.genreAffinity[candFamily] || 0) >= 4;
-    score -= userBridgesLanguage ? 32 : 140;
-  } else if (seedLang === 'en' && candLang !== 'en' && candLang !== 'instrumental') {
-    const userPrefersRegion = (state.genreAffinity[candFamily] || 0) >= 4;
-    score -= userPrefersRegion ? 24 : 120;
+    score -= 480;
   }
 
   const seedBaseTitle = normalizeBaseTitle(seedTrack.title);
@@ -2152,8 +3132,8 @@ export function buildSmartQueueFromPool(
         bestIdx = i;
       }
     }
-    // Hard-stop guard: never pad the queue with hard-rejected cross-language (e.g. Indian/Arabic/foreign) or duplicate-cover tracks
-    if (bestScore < -220 && ordered.length > 0) {
+    // Hard-stop guard: never emit any cross-language, cross-domain, or duplicate-cover tracks even on the first slot
+    if (bestScore < -220) {
       break;
     }
     const chosen = remaining.splice(bestIdx, 1)[0];
@@ -2357,6 +3337,67 @@ export function getClassMatchedSeedQueries(
     }
   }
 
+  // Domain- & language-specific hit discovery queries (isolates Sacred/Holiday/Kids/Chinese/European/SEA)
+  let domainOrRegionPool: string[] | null = null;
+  if (classProfile.classId === 'sacred_christian_worship') {
+    domainOrRegionPool =
+      seedLang === 'id'
+        ? ['JPCC Worship', 'True Worshippers', 'Natashia Nikita Lagu Rohani', 'Maria Shandi Rohani Kristen', 'Kidung Jemaat Katolik']
+        : ['Hillsong United', 'Elevation Worship', 'Lauren Daigle', 'Matt Maher Catholic', 'Chris Tomlin', 'Phil Wickham'];
+  } else if (classProfile.classId === 'islamic_nasheed_spiritual') {
+    domainOrRegionPool =
+      seedLang === 'id'
+        ? ['Opick Religi', 'Sabyan Gambus Sholawat', 'Haddad Alwi Sulis', 'Ungu Lagu Religi']
+        : ['Maher Zain', 'Sami Yusuf', 'Harris J', 'Mesut Kurtis', 'Humood AlKhudher'];
+  } else if (classProfile.classId === 'holiday_seasonal') {
+    domainOrRegionPool = ['Michael Buble Christmas', 'Bing Crosby Holiday', 'Brenda Lee Christmas', 'Bobby Helms Christmas', 'Nat King Cole Christmas'];
+  } else if (classProfile.classId === 'kids_family_nursery') {
+    domainOrRegionPool = ['Pinkfong Baby Shark', 'Cocomelon Nursery Rhymes', 'Super Simple Songs', 'The Wiggles'];
+  } else if (seedLang === 'ro') {
+    domainOrRegionPool = ['O-Zone Dragostea Din Tei', 'Inna Romanian', 'Haiducii', 'Carlas Dreams', 'Irina Rimes'];
+  } else if (seedLang === 'nl') {
+    domainOrRegionPool = ['Suzan & Freek', 'Snelle', 'Flemming', 'Blof Dutch', 'Marco Borsato'];
+  } else if (seedLang === 'pl') {
+    domainOrRegionPool = ['Sanah', 'Dawid Podsiadlo', 'Taco Hemingway', 'Vito Bambino'];
+  } else if (seedLang === 'nordic') {
+    domainOrRegionPool = ['Veronica Maggio', 'Hakan Hellstrom', 'Rasmus Seebach', 'Karpe'];
+  } else if (seedLang === 'ru') {
+    domainOrRegionPool = ['Miyagi Andy Panda', 'Zemfira', 'Kino Viktor Tsoi', 'Anna Asti'];
+  } else if (seedLang === 'th') {
+    domainOrRegionPool = ['Jeff Satur', 'BOWKYLION', 'Three Man Down', 'Ink Waruntorn', 'Tilly Birds'];
+  } else if (seedLang === 'vi') {
+    domainOrRegionPool = ['Son Tung M-TP', 'Hoang Thuy Linh', 'Den Vau', 'AMEE', 'My Tam'];
+  } else if (seedLang === 'tl') {
+    domainOrRegionPool = ['Ben&Ben', 'Moira Dela Torre', 'BINI P-Pop', 'Zack Tabudlo', 'Arthur Nery'];
+  } else if (seedLang === 'zh') {
+    domainOrRegionPool = ['Jay Chou', 'JJ Lin', 'Eason Chan', 'G.E.M. Mandopop', 'Eric Chou', 'Mayday', 'Faye Wong'];
+  } else if (seedLang === 'fr') {
+    domainOrRegionPool = ['Stromae', 'Indila', 'Aya Nakamura', 'Gims', 'Angele', 'Louane', 'Zaz'];
+  } else if (seedLang === 'de') {
+    domainOrRegionPool = ['Nena', 'Rammstein', 'Apache 207', 'Mark Forster', 'AnnenMayKantereit', 'Silbermond'];
+  } else if (seedLang === 'it') {
+    domainOrRegionPool = ['Laura Pausini', 'Eros Ramazzotti', 'Mahmood', 'Ultimo', 'Tiziano Ferro', 'Marco Mengoni'];
+  } else if (seedLang === 'tr') {
+    domainOrRegionPool = ['Tarkan', 'Sezen Aksu', 'Semicenk', 'Mabel Matiz', 'Simge'];
+  } else if (seedLang === 'pt') {
+    domainOrRegionPool = ['Gusttavo Lima', 'Marilia Mendonca', 'Jorge & Mateus', 'Henrique & Juliano', 'Seu Jorge'];
+  }
+
+  if (domainOrRegionPool && domainOrRegionPool.length > 0) {
+    const filteredDomainPool = domainOrRegionPool.filter(
+      (name) => !seedPrimary || !name.toLowerCase().includes(seedPrimary)
+    );
+    const chosen: string[] = [];
+    const list = filteredDomainPool.length > 0 ? filteredDomainPool : domainOrRegionPool;
+    const step = list.length > count ? Math.max(1, Math.floor(list.length / Math.max(1, count))) : 1;
+    for (let i = 0; i < list.length && chosen.length < count; i++) {
+      const q = list[(seedHash + i * step) % list.length];
+      if (!chosen.includes(q)) chosen.push(q);
+    }
+    return chosen.slice(0, count);
+  }
+
+  const seedContentDomain = resolveContentDomain(classProfile);
   const peerPool = classProfile.peerArtists.filter(
     (name) => name.toLowerCase() !== seedPrimary && !seedPrimary.includes(name.toLowerCase())
   );
@@ -2365,15 +3406,16 @@ export function getClassMatchedSeedQueries(
     const norm = entry.name.toLowerCase();
     if (norm === seedPrimary || peerPool.some((p) => p.toLowerCase() === norm)) return false;
     const probe = { title: '', artist: entry.name, genre: entry.genre, bpm: track.bpm };
-    if (classifyTrackTier(probe).classId !== classProfile.classId) return false;
-    if (seedLang !== 'en' && seedLang !== 'instrumental') {
-      return inferTrackLanguageRegion(probe) === seedLang;
-    }
-    return true;
+    const probeTier = classifyTrackTier(probe);
+    if (probeTier.classId !== classProfile.classId) return false;
+    if (resolveContentDomain(probeTier) !== seedContentDomain) return false;
+    return inferTrackLanguageRegion(probe) === seedLang;
   }).map((e) => e.name);
 
   const moodQueries =
-    mood !== 'all' && (seedLang === 'en' || mood === 'indonesian') ? getMoodSeedQueries(mood) : [];
+    mood !== 'all' && ((seedLang === 'en' && seedContentDomain === 'secular_general') || mood === 'indonesian')
+      ? getMoodSeedQueries(mood)
+      : [];
 
   const combined = Array.from(new Set(peerPool));
   const result: string[] = [];
@@ -2399,19 +3441,14 @@ export function getClassMatchedSeedQueries(
   }
 
   if (result.length < count) {
-    const fallback = getRelatedArtistsFromDirectory(track.artist, track.genre, count * 2);
+    const fallback = getRelatedArtistsFromDirectory(track.artist, track.genre, count * 3);
     for (const f of fallback) {
       if (result.length >= count) break;
-      const probeLang = inferTrackLanguageRegion({ title: '', artist: f.name, genre: f.genre, bpm: track.bpm });
-      if (
-        (seedLang === 'id' || seedLang === 'hi' || seedLang === 'ar' || seedLang === 'ko' || seedLang === 'ja') &&
-        probeLang !== seedLang
-      ) {
-        continue;
-      }
-      if (seedLang === 'en' && (probeLang === 'hi' || probeLang === 'ar' || probeLang === 'id' || probeLang === 'other')) {
-        continue;
-      }
+      const probe = { title: '', artist: f.name, genre: f.genre, bpm: track.bpm };
+      const probeLang = inferTrackLanguageRegion(probe);
+      const probeTier = classifyTrackTier(probe);
+      if (probeLang !== seedLang) continue;
+      if (resolveContentDomain(probeTier) !== seedContentDomain) continue;
       if (!result.includes(f.name) && f.name.toLowerCase() !== seedPrimary) {
         result.push(f.name);
       }
@@ -2422,8 +3459,8 @@ export function getClassMatchedSeedQueries(
 }
 
 /**
- * Filter a candidate pool to genre-, vibe-, and language-cohesive tracks around `seedTrack`,
- * enforcing a hard language boundary so Indonesian tracks never drift to Indian/Arabic/English/foreign songs.
+ * Filter a candidate pool to genre-, vibe-, domain-, and language-cohesive tracks around `seedTrack`,
+ * enforcing strict content-domain and 23-language boundaries so tracks never leak across languages or sacred/secular domains.
  */
 export function selectCohesiveCandidatePool(
   seedTrack: Track,
@@ -2432,6 +3469,7 @@ export function selectCohesiveCandidatePool(
 ): Track[] {
   const seedTier = classifyTrackTier(seedTrack);
   const seedLang = inferTrackLanguageRegion(seedTrack);
+  const seedDomain = resolveContentDomain(seedTier);
   const deduped: Track[] = [];
   const seen = new Set<string>();
 
@@ -2442,21 +3480,21 @@ export function selectCohesiveCandidatePool(
     deduped.push(cand);
   }
 
-  // Hard language boundary filter applied upfront before any class matching
+  // Hard Content-Domain & 23-Language boundary filter applied upfront before any class matching
   const seedIsRemixOrCover = NON_ORIGINAL_REMIX_COVER_RE.test(seedTrack.title);
   const langSafePool = deduped.filter((cand) => {
+    const ct = classifyTrackTier(cand);
     const cl = inferTrackLanguageRegion(cand);
+    const cd = resolveContentDomain(ct);
+
+    if (seedDomain !== cd) return false;
     if (seedLang === 'instrumental') {
-      return classifyTrackTier(cand).isInstrumental;
+      return ct.isInstrumental;
     }
-    if (seedLang === 'en') {
-      // English seeds never pull Indian, Arabic, Indonesian, or other unrelated non-English scripts
-      return cl === 'en' || cl === 'ko' || cl === 'ja' || cl === 'es';
-    }
-    // Non-English seeds (Indonesian / Lagu Timur / Dangdut, Indian, Arabic, K-Pop, J-Pop, Latin) stay strictly in-language
     if (cl !== seedLang) return false;
-    // Extra guard for Indonesian & Lagu Timur seeds: block pure English-titled tracks (e.g. "Stay Back", "I was lose you", "TWENTIES")
-    if (seedLang === 'id' && hasPureEnglishTitleWithoutIndoSignal(cand.title)) {
+
+    // Extra guard for Indonesian & Lagu Timur seeds: block pure English-titled tracks
+    if (seedLang === 'id' && seedDomain === 'secular_general' && hasPureEnglishTitleWithoutIndoSignal(cand.title)) {
       return false;
     }
     // For Eastern Indonesian hits, exclude unofficial remakes/DJ mixes/Koplo covers & non-Pop-Timur subgenres
@@ -2471,13 +3509,18 @@ export function selectCohesiveCandidatePool(
     return true;
   });
 
-  const exactClassAndLang = langSafePool.filter((cand) => {
-    const ct = classifyTrackTier(cand);
-    const cl = inferTrackLanguageRegion(cand);
-    if (ct.classId !== seedTier.classId) return false;
-    if (seedLang === 'en') return cl === 'en' || ct.classId === seedTier.classId;
-    return true;
-  });
+  // For English contrast classes (Country <-> Heavy Metal / Hip-Hop), keep strong subgenre separation
+  const filteredContrastPool =
+    seedLang === 'en' && seedDomain === 'secular_general' && ENGLISH_SUBGENRE_CONSTRAST_CLASSES.has(seedTier.classId)
+      ? langSafePool.filter((cand) => {
+          const cid = classifyTrackTier(cand).classId;
+          return !ENGLISH_SUBGENRE_CONSTRAST_CLASSES.has(cid) || cid === seedTier.classId;
+        })
+      : langSafePool;
+
+  const workingPool = filteredContrastPool.length > 0 ? filteredContrastPool : langSafePool;
+
+  const exactClassAndLang = workingPool.filter((cand) => classifyTrackTier(cand).classId === seedTier.classId);
 
   if (seedTier.classId === 'indo_timur_hits') {
     const seedSubcluster = getTimurSubcluster(seedTrack);
@@ -2500,53 +3543,30 @@ export function selectCohesiveCandidatePool(
     return exactClassAndLang;
   }
 
-  const sameLangAndClass = langSafePool.filter((cand) => {
+  const sameLangAndClass = workingPool.filter((cand) => {
     const ct = classifyTrackTier(cand);
-    const cl = inferTrackLanguageRegion(cand);
-    const classOk = ct.classId === seedTier.classId || seedTier.compatibleClasses.includes(ct.classId);
-    if (!classOk) return false;
-    if (seedLang === 'en') {
-      return cl === 'en' || ct.classId === seedTier.classId;
-    }
-    return true;
+    return ct.classId === seedTier.classId || seedTier.compatibleClasses.includes(ct.classId);
   });
 
   if (sameLangAndClass.length >= minSameLangClass) {
     return sameLangAndClass;
   }
 
-  // Strict language lock for non-English seeds (Indonesian / Lagu Timur / Dangdut / Indian / Arabic / K-Pop / J-Pop):
-  // NEVER leak Indian, English, or other-language tracks into an Indonesian queue.
+  if (exactClassAndLang.length > 0 && sameLangAndClass.length > 0) {
+    return sameLangAndClass;
+  }
+
+  if (seedDomain !== 'secular_general' || ISOLATED_DOMAIN_CLASSES.has(seedTier.classId)) {
+    return exactClassAndLang.length > 0 ? exactClassAndLang : workingPool;
+  }
+
   if (seedLang !== 'en' && seedLang !== 'instrumental') {
-    if (langSafePool.length > 0) {
-      return sameLangAndClass.length > 0
-        ? [...sameLangAndClass, ...langSafePool.filter((c) => !sameLangAndClass.some((s) => s.id === c.id))]
-        : langSafePool;
-    }
-    return [];
+    return sameLangAndClass.length > 0
+      ? [...sameLangAndClass, ...workingPool.filter((c) => !sameLangAndClass.some((s) => s.id === c.id))]
+      : workingPool;
   }
 
-  const englishStrict = langSafePool.filter((cand) => inferTrackLanguageRegion(cand) === 'en');
-  const compatibleClassPool = langSafePool.filter((cand) => {
-    const ct = classifyTrackTier(cand);
-    const cl = inferTrackLanguageRegion(cand);
-    const classOk = ct.classId === seedTier.classId || seedTier.compatibleClasses.includes(ct.classId);
-    if (!classOk) return false;
-    if (seedLang === 'en') {
-      return cl === 'en' || ct.classId === seedTier.classId;
-    }
-    return true;
-  });
-
-  if (compatibleClassPool.length >= 2) {
-    return compatibleClassPool;
-  }
-
-  if (seedLang === 'en' && englishStrict.length > 0) {
-    return englishStrict;
-  }
-
-  return langSafePool;
+  return sameLangAndClass.length >= 2 ? sameLangAndClass : workingPool;
 }
 
 export function getMoodSeedQueries(mood: MoodPreset): string[] {
