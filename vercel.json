@@ -135,7 +135,7 @@
       ]
     }
   ],
-  "rewrites": [
+  "redirects": [
     {
       "source": "/api/:path*",
       "has": [
@@ -145,7 +145,8 @@
           "value": ".*([cC]url|[wW]get|[pP]ython-requests|[pP]ython-urllib|[gG]o-http-client|[sS]crapy|[nN]ikto|[sS]qlmap|[nN]map|[mM]asscan|[zZ]grab|[cC]ensys|[sS]hodan|[nN]uclei|[wW]pscan|[dD]irbuster|[gG]obuster|[fF]fuf|[hH]ttpx|[aA]hrefs[bB]ot|[sS]emrush[bB]ot|MJ12bot|DotBot|[pP]etal[bB]ot|[bB]ytespider|GPTBot|ClaudeBot|[bB]ingbot|[gG]ooglebot|[yY]andex[bB]ot|[bB]aidu[sS]pider|[dD]uck[dD]uck[bB]ot|facebookexternalhit|[tT]witterbot|Slurp|[sS]ogou|[eE]xabot|ia_archiver).*"
         }
       ],
-      "destination": "/api-blocked.json"
+      "destination": "/api-blocked.json",
+      "statusCode": 303
     },
     {
       "source": "/api/:path*",
@@ -156,7 +157,8 @@
           "value": "cross-site"
         }
       ],
-      "destination": "/api-blocked.json"
+      "destination": "/api-blocked.json",
+      "statusCode": 303
     },
     {
       "source": "/api/:path*",
@@ -167,8 +169,22 @@
           "value": "^.{0,5}$"
         }
       ],
-      "destination": "/api-blocked.json"
+      "destination": "/api-blocked.json",
+      "statusCode": 303
     },
+    {
+      "source": "/api/:path*",
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent"
+        }
+      ],
+      "destination": "/api-blocked.json",
+      "statusCode": 303
+    }
+  ],
+  "rewrites": [
     {
       "source": "/((?!api/|downloads/|assets/|audio/|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|icon-192\\.png|icon-512\\.png|api-blocked\\.json|robots\\.txt).*)",
       "destination": "/index.html"
