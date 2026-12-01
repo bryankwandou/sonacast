@@ -62,9 +62,11 @@ import {
   type RecommendationState
 } from './services/recommendationEngine';
 import {
+  clearPendingCloudOps,
   cloneSharedAlbumToNeon,
   fetchListenerBlends,
   fetchNeonLibrary,
+  flushPendingCloudOps,
   getOrCreateListenerIdentity,
   mutateNeonLibrary,
   rotateGuestListenerIdentity,
@@ -696,11 +698,13 @@ export default function App() {
       }));
       // Force fresh authoritative pull from Neon Postgres once on explicit Login/Register
       await hydrateListenerData(user.listenerId, sameListener, true);
+      void flushPendingCloudOps(false);
     },
     [hydrateListenerData]
   );
 
   const handleLogout = useCallback(async () => {
+    clearPendingCloudOps();
     await logoutFromNeon();
     const guest = rotateGuestListenerIdentity();
     authUserRef.current = null;
@@ -740,7 +744,7 @@ export default function App() {
     const albumParam = !isSharedTrackUrl ? params?.get('album')?.trim().toUpperCase() || '' : '';
 
     const hydrateCloud = async () => {
-      if (hasCloudSessionHint() || blendParam || albumParam) {
+      if (hasCloudSessionHint()) {
         const authSession = await fetchAuthSession();
         if (cancelled) return;
         setAuthProviders(authSession.providers);
@@ -768,6 +772,28 @@ export default function App() {
             applyCloudSnapshot(cloned);
             setCurrentTab('favorites');
           }
+        }
+      } else if (albumParam) {
+        // Anonymous guest deep-link clone runs locally without invoking /api/auth
+        const cloned = await cloneSharedAlbumToNeon(albumParam);
+        if (!cancelled && cloned?.albums?.[0]) {
+          const newestAlbum = cloned.albums[0];
+          setRecState((prev) => {
+            if (
+              prev.playlists.some(
+                (p) => p.id === newestAlbum.id || (newestAlbum.shareCode && p.shareCode === newestAlbum.shareCode)
+              )
+            ) {
+              return prev;
+            }
+            const next: RecommendationState = {
+              ...prev,
+              playlists: [newestAlbum, ...prev.playlists]
+            };
+            saveRecommendationState(next);
+            return next;
+          });
+          setCurrentTab('favorites');
         }
       }
 

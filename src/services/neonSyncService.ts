@@ -9,17 +9,22 @@ import type {
   Track,
   UserPlaylist
 } from '../types';
+import { hasCloudSessionHint } from './authService';
 
 const LISTENER_ID_KEY = 'sonacast_listener_id_v1';
 const DISPLAY_NAME_KEY = 'sonacast_display_name_v1';
 const LIB_CACHE_PREFIX = 'sonacast_neon_lib_cache_v2_';
 const BLENDS_CACHE_PREFIX = 'sonacast_neon_blends_cache_v1_';
+const PENDING_OPS_STORAGE_KEY = 'sonacast_pending_cloud_ops_v1';
+const CLOUD_BACKOFF_STORAGE_KEY = 'sonacast_cloud_backoff_until_v1';
+const CLOUD_BACKOFF_STREAK_KEY = 'sonacast_cloud_backoff_streak_v1';
 
-// 24h snapshot cache prevents repeated GET /api/library invocations on page reloads
-const LIB_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const BLENDS_CACHE_TTL_MS = 10 * 60 * 1000;
-// 8s debounce window coalesces rapid like/album edits into minimal lightweight Neon calls
-const CLOUD_FLUSH_DEBOUNCE_MS = 8000;
+// 7-day snapshot cache prevents repeated GET /api/library invocations on reloads
+const LIB_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const BLENDS_CACHE_TTL_MS = 60 * 60 * 1000;
+// 45s debounce window coalesces rapid edits into 1 single batch_ops request
+const CLOUD_FLUSH_DEBOUNCE_MS = 45_000;
+const BACKOFF_LADDER_MS = [60_000, 180_000, 600_000, 1_800_000] as const;
 
 // Ephemeral high-frequency events remain 100% browser-local (0 ms Vercel compute)
 const LOCAL_ONLY_ACTIONS = new Set([
@@ -82,6 +87,10 @@ function randomHex(byteCount: number): string {
     out += bytes[i].toString(16).padStart(2, '0');
   }
   return out.toUpperCase();
+}
+
+function isQuotaOrServiceError(status: number): boolean {
+  return status === 402 || status === 429 || status === 503 || status >= 500;
 }
 
 function normalizeTrackPayload(raw: unknown): Track | null {
@@ -182,7 +191,7 @@ function buildEmptySnapshot(listenerId: string, displayName = 'Listener'): Cloud
   };
   return {
     connected: true,
-    database: 'neon-postgres',
+    database: hasCloudSessionHint() ? 'neon-postgres' : 'local-first',
     profile,
     favorites: [],
     albums: [],
@@ -294,7 +303,7 @@ function applyOptimisticMutation(
         next.favorites.splice(idx, 1);
       } else if (idx >= 0) {
         next.favorites[idx] = { ...next.favorites[idx], ...track };
-      } else {
+      } else if (payload.forceState !== false) {
         const fav: FavoriteTrack = { ...track, favoritedAt: Date.now() };
         next.favorites.unshift(fav);
       }
@@ -311,12 +320,14 @@ function applyOptimisticMutation(
     if (name) {
       const initialTrack = payload.initialTrack ? normalizeTrackPayload(payload.initialTrack) : null;
       const now = Date.now();
+      const reqId = sanitizeId(payload.albumId, '', 96);
+      const reqShare = sanitizeId(payload.shareCode, '', 24).toUpperCase();
       const created: UserPlaylist = {
-        id: `alb_${now}_${randomHex(3).toLowerCase()}`,
+        id: /^alb_[a-z0-9_]{6,80}$/i.test(reqId) ? reqId : `alb_${now}_${randomHex(3).toLowerCase()}`,
         name,
         description: sanitizeText(payload.description, 240, ''),
         coverUrl: sanitizeText(payload.coverUrl, 1000, initialTrack?.coverUrl || ''),
-        shareCode: `ALB-${randomHex(3)}`,
+        shareCode: /^ALB-[A-Z0-9]{4,12}$/.test(reqShare) ? reqShare : `ALB-${randomHex(3)}`,
         isPublic: payload.isPublic !== false,
         tracks: initialTrack ? [initialTrack] : [],
         createdAt: now,
@@ -362,9 +373,9 @@ function applyOptimisticMutation(
       const idx = next.followedArtists.findIndex(
         (a) => a.name.toLowerCase() === artistName.toLowerCase()
       );
-      if (idx >= 0) {
+      if (idx >= 0 && payload.forceState !== true) {
         next.followedArtists.splice(idx, 1);
-      } else {
+      } else if (idx === -1 && payload.forceState !== false) {
         const entry: FollowedArtist = { name: artistName, genre, followedAt: Date.now() };
         next.followedArtists.unshift(entry);
       }
@@ -420,55 +431,202 @@ function applyOptimisticMutation(
   return next;
 }
 
-// Coalesced background cloud flush queue (keeps Vercel Active CPU < 30s/month even for 100 heavy users)
+// Coalesced persistent batch queue + quota backoff (single POST /api/library per burst)
 const pendingOpsMap = new Map<string, PendingCloudOp>();
 let flushTimer: number | null = null;
-let pagehideHookAttached = false;
+let lifecycleHooksAttached = false;
+let isFlushingCloudOps = false;
 
-async function flushPendingCloudOps(useKeepalive = false): Promise<void> {
+function hydratePendingOpsFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(PENDING_OPS_STORAGE_KEY);
+    if (!raw) return;
+    const list = JSON.parse(raw) as PendingCloudOp[];
+    if (!Array.isArray(list)) return;
+    for (const op of list) {
+      if (op && op.key && op.listenerId && op.action) {
+        pendingOpsMap.set(op.key, op);
+      }
+    }
+  } catch {
+    // Ignore storage corruption
+  }
+}
+
+hydratePendingOpsFromStorage();
+
+function persistPendingOps(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (pendingOpsMap.size === 0) {
+      window.localStorage.removeItem(PENDING_OPS_STORAGE_KEY);
+    } else {
+      const compact = Array.from(pendingOpsMap.values()).slice(-100);
+      window.localStorage.setItem(PENDING_OPS_STORAGE_KEY, JSON.stringify(compact));
+    }
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function readCloudBackoffUntil(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    return Number(window.localStorage.getItem(CLOUD_BACKOFF_STORAGE_KEY) || 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function recordCloudBackoff(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const prevStreak = Number(window.localStorage.getItem(CLOUD_BACKOFF_STREAK_KEY) || 0) || 0;
+    const delay = BACKOFF_LADDER_MS[Math.min(prevStreak, BACKOFF_LADDER_MS.length - 1)];
+    window.localStorage.setItem(CLOUD_BACKOFF_STREAK_KEY, String(prevStreak + 1));
+    window.localStorage.setItem(CLOUD_BACKOFF_STORAGE_KEY, String(Date.now() + delay));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearCloudBackoff(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(CLOUD_BACKOFF_STORAGE_KEY);
+    window.localStorage.removeItem(CLOUD_BACKOFF_STREAK_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getPendingCloudOpsCount(): number {
+  return pendingOpsMap.size;
+}
+
+export function clearPendingCloudOps(): void {
   if (flushTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(flushTimer);
     flushTimer = null;
   }
-  if (pendingOpsMap.size === 0) return;
-
-  const ops = Array.from(pendingOpsMap.values());
   pendingOpsMap.clear();
+  persistPendingOps();
+  clearCloudBackoff();
+}
 
-  for (const op of ops) {
-    try {
-      await fetch('/api/library', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: useKeepalive,
-        body: JSON.stringify({
-          listenerId: op.listenerId,
-          displayName: op.displayName,
-          action: op.action,
-          lightweight: true,
-          ...op.payload
-        })
-      });
-    } catch {
-      // Optimistic local cache remains intact if network drops
-    }
+export async function flushPendingCloudOps(useKeepalive = false): Promise<boolean> {
+  if (flushTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(flushTimer);
+    flushTimer = null;
   }
+  if (!hasCloudSessionHint()) return false;
+  if (pendingOpsMap.size === 0 || isFlushingCloudOps) return false;
+  if (Date.now() < readCloudBackoffUntil()) return false;
+
+  isFlushingCloudOps = true;
+  const entries = Array.from(pendingOpsMap.entries());
+  pendingOpsMap.clear();
+  persistPendingOps();
+
+  try {
+    const grouped = new Map<string, { displayName: string; ops: Array<{ key: string; op: PendingCloudOp }> }>();
+    for (const [key, op] of entries) {
+      const existing = grouped.get(op.listenerId);
+      if (existing) {
+        existing.ops.push({ key, op });
+      } else {
+        grouped.set(op.listenerId, { displayName: op.displayName, ops: [{ key, op }] });
+      }
+    }
+
+    let allOk = true;
+    const failedOps: Array<[string, PendingCloudOp]> = [];
+
+    for (const [listenerId, group] of grouped.entries()) {
+      for (let i = 0; i < group.ops.length; i += 45) {
+        const chunk = group.ops.slice(i, i + 45);
+        try {
+          const res = await fetch('/api/library', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: useKeepalive,
+            body: JSON.stringify({
+              listenerId,
+              displayName: group.displayName,
+              action: 'batch_ops',
+              lightweight: true,
+              ops: chunk.map((c) => ({
+                action: c.op.action,
+                payload: c.op.payload
+              }))
+            })
+          });
+          if (!res.ok) {
+            allOk = false;
+            if (isQuotaOrServiceError(res.status)) {
+              recordCloudBackoff();
+            }
+            for (const item of chunk) {
+              failedOps.push([item.key, item.op]);
+            }
+          } else {
+            const cached = readCachedLibrary(listenerId);
+            if (cached) {
+              writeCachedLibrary(listenerId, cached.snapshot, Date.now());
+            }
+          }
+        } catch {
+          allOk = false;
+          recordCloudBackoff();
+          for (const item of chunk) {
+            failedOps.push([item.key, item.op]);
+          }
+        }
+      }
+    }
+
+    if (failedOps.length > 0) {
+      // Preserve any newly queued entries added while awaiting fetch on top of failed ops
+      const newer = Array.from(pendingOpsMap.entries());
+      pendingOpsMap.clear();
+      for (const [k, op] of failedOps) pendingOpsMap.set(k, op);
+      for (const [k, op] of newer) pendingOpsMap.set(k, op);
+      persistPendingOps();
+      return false;
+    }
+
+    clearCloudBackoff();
+    return allOk;
+  } finally {
+    isFlushingCloudOps = false;
+  }
+}
+
+function ensureLifecycleHooks(): void {
+  if (typeof window === 'undefined' || lifecycleHooksAttached) return;
+  lifecycleHooksAttached = true;
+  window.addEventListener('pagehide', () => {
+    void flushPendingCloudOps(true);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && pendingOpsMap.size > 0) {
+      void flushPendingCloudOps(true);
+    }
+  });
+  window.addEventListener('online', () => {
+    if (pendingOpsMap.size > 0) {
+      void flushPendingCloudOps(false);
+    }
+  });
 }
 
 function scheduleCloudOp(op: PendingCloudOp): void {
   pendingOpsMap.set(op.key, op);
+  persistPendingOps();
   if (typeof window === 'undefined') return;
-  if (!pagehideHookAttached) {
-    pagehideHookAttached = true;
-    window.addEventListener('pagehide', () => {
-      void flushPendingCloudOps(true);
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && pendingOpsMap.size > 0) {
-        void flushPendingCloudOps(true);
-      }
-    });
-  }
+  ensureLifecycleHooks();
   if (flushTimer !== null) {
     window.clearTimeout(flushTimer);
   }
@@ -486,20 +644,35 @@ export async function fetchNeonLibrary(
   if (!cleanId) return null;
 
   const cached = readCachedLibrary(cleanId);
+  if (!hasCloudSessionHint()) {
+    return cached?.snapshot || buildEmptySnapshot(cleanId, getOrCreateListenerIdentity().displayName);
+  }
+
   if (!forceRefresh && cached && cached.remoteSyncedAt > 0 && Date.now() - cached.remoteSyncedAt < LIB_CACHE_TTL_MS) {
     return cached.snapshot;
+  }
+
+  if (Date.now() < readCloudBackoffUntil()) {
+    return cached?.snapshot || null;
   }
 
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 7000);
     const res = await fetch(`/api/library?listenerId=${encodeURIComponent(cleanId)}`, {
+      credentials: 'include',
       signal: controller.signal
     });
     clearTimeout(timer);
-    if (!res.ok) return cached?.snapshot || null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) {
+        recordCloudBackoff();
+      }
+      return cached?.snapshot || null;
+    }
     const data = (await res.json()) as CloudLibrarySnapshot;
     if (data && data.connected) {
+      clearCloudBackoff();
       // Preserve locally tracked play/search history alongside authoritative Neon favorites & albums
       const merged: CloudLibrarySnapshot = cached
         ? {
@@ -534,38 +707,76 @@ export function mutateNeonLibrary(
     const optimistic = applyOptimisticMutation(base, action, payload);
     writeCachedLibrary(listenerId, optimistic);
 
-    // High-frequency ephemeral events stay 100% browser-local (0 ms Vercel compute)
-    if (LOCAL_ONLY_ACTIONS.has(action)) {
+    // Ephemeral events & anonymous guest mode stay 100% browser-local (0 ms Vercel compute)
+    if (LOCAL_ONLY_ACTIONS.has(action) || !hasCloudSessionHint()) {
       return optimistic;
     }
 
-    // Immediate cloud sync for structural album creation (needs server-assigned album ID/shareCode)
-    if (action === 'create_album' || action === 'sync_local_state') {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8000);
-        const res = await fetch('/api/library', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            listenerId,
-            displayName,
-            action,
-            ...payload
-          }),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const data = (await res.json()) as CloudLibrarySnapshot;
-          if (data && data.connected) {
-            writeCachedLibrary(listenerId, data, Date.now());
-            return data;
-          }
-        }
-      } catch {
-        // Fall back to optimistic snapshot
+    const createdAlbumId = action === 'create_album' ? optimistic.albums[0]?.id : undefined;
+    const createdShareCode = action === 'create_album' ? optimistic.albums[0]?.shareCode : undefined;
+    const normalizedPayload: Record<string, unknown> = { ...payload };
+
+    if (action === 'toggle_favorite') {
+      const track = normalizeTrackPayload(payload.track);
+      if (track) {
+        normalizedPayload.forceState = optimistic.favorites.some((f) => f.id === track.id);
       }
+    } else if (action === 'toggle_follow_artist') {
+      const artistName = sanitizeText(payload.artistName, 120);
+      if (artistName) {
+        normalizedPayload.forceState = optimistic.followedArtists.some(
+          (a) => a.name.toLowerCase() === artistName.toLowerCase()
+        );
+      }
+    } else if (action === 'create_album' && createdAlbumId) {
+      normalizedPayload.albumId = createdAlbumId;
+      if (createdShareCode) {
+        normalizedPayload.shareCode = createdShareCode;
+      }
+    }
+
+    // Immediate cloud sync for structural album creation / login local-merge unless backed off
+    if (action === 'create_album' || action === 'sync_local_state') {
+      if (Date.now() >= readCloudBackoffUntil()) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          const res = await fetch('/api/library', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              listenerId,
+              displayName,
+              action,
+              ...normalizedPayload
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = (await res.json()) as CloudLibrarySnapshot;
+            if (data && data.connected) {
+              clearCloudBackoff();
+              writeCachedLibrary(listenerId, data, Date.now());
+              return data;
+            }
+          } else if (isQuotaOrServiceError(res.status)) {
+            recordCloudBackoff();
+          }
+        } catch {
+          recordCloudBackoff();
+        }
+      }
+
+      // Quota-fallback queue preserves structural edits safely for next recovery batch
+      scheduleCloudOp({
+        key: createdAlbumId ? `create_album:${createdAlbumId}` : `${action}:${listenerId}`,
+        listenerId,
+        displayName,
+        action,
+        payload: normalizedPayload
+      });
       return optimistic;
     }
 
@@ -584,7 +795,7 @@ export function mutateNeonLibrary(
       listenerId,
       displayName,
       action,
-      payload
+      payload: normalizedPayload
     });
 
     return optimistic;
@@ -595,6 +806,154 @@ export function mutateNeonLibrary(
   return next;
 }
 
+function readLocalBlendsCache(listenerId: string): { blends: BlendRoom[]; cachedAt: number } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${BLENDS_CACHE_PREFIX}${listenerId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { blends?: BlendRoom[]; cachedAt?: number };
+    if (!Array.isArray(parsed.blends)) return null;
+    return { blends: parsed.blends, cachedAt: Number(parsed.cachedAt) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalBlendsCache(listenerId: string, blends: BlendRoom[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      `${BLENDS_CACHE_PREFIX}${listenerId}`,
+      JSON.stringify({ blends, cachedAt: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function buildLocalBlendRoom(params: {
+  listenerId: string;
+  displayName: string;
+  title?: string;
+  tracks: Track[];
+  partnerName?: string;
+  partnerId?: string;
+  partnerTracks?: Track[];
+}): BlendRoom {
+  const summarize = (rawTracks: Track[] | undefined, fallbackName: string) => {
+    const safeTracks = (Array.isArray(rawTracks) ? rawTracks : [])
+      .map(normalizeTrackPayload)
+      .filter((t): t is Track => Boolean(t))
+      .slice(0, 40);
+    const artistSet = new Set<string>();
+    const genreSet = new Set<string>();
+    let bpmSum = 0;
+    for (const t of safeTracks) {
+      const primary = String(t.artist || '').split(/,|feat\.?|ft\.?|&/i)[0].trim();
+      if (primary) artistSet.add(primary);
+      genreSet.add(t.genre || 'Pop');
+      bpmSum += Number(t.bpm) || 120;
+    }
+    return {
+      name: sanitizeText(fallbackName, 60, 'Listener'),
+      artists: [...artistSet],
+      genres: [...genreSet],
+      avgBpm: safeTracks.length > 0 ? Math.round(bpmSum / safeTracks.length) : 118,
+      tracks: safeTracks
+    };
+  };
+
+  const creatorSummary = summarize(params.tracks, params.displayName);
+  const partnerTracks = Array.isArray(params.partnerTracks) ? params.partnerTracks : [];
+  const hasPartner = partnerTracks.length > 0 && Boolean(sanitizeText(params.partnerName, 60));
+  const now = Date.now();
+  const blendCode = `BLND-${randomHex(2)}${Math.floor(10 + Math.random() * 89)}`;
+
+  if (!hasPartner) {
+    return {
+      blendCode,
+      creatorId: params.listenerId,
+      creatorName: creatorSummary.name,
+      partnerId: null,
+      partnerName: null,
+      title: sanitizeText(params.title, 96, `${creatorSummary.name} Blend`),
+      matchScore: 100,
+      sharedArtists: creatorSummary.artists.slice(0, 6),
+      sharedGenres: creatorSummary.genres.slice(0, 6),
+      blendedTracks: creatorSummary.tracks,
+      creatorProfile: {
+        name: creatorSummary.name,
+        artists: creatorSummary.artists,
+        genres: creatorSummary.genres,
+        avgBpm: creatorSummary.avgBpm
+      },
+      partnerProfile: null,
+      status: 'open',
+      createdAt: now,
+      updatedAt: now
+    };
+  }
+
+  const partnerSummary = summarize(partnerTracks, sanitizeText(params.partnerName, 60, 'Curated Mix'));
+  const artistSetA = new Set(creatorSummary.artists.map((a) => a.toLowerCase()));
+  const sharedArtists = partnerSummary.artists.filter((a) => artistSetA.has(a.toLowerCase()));
+  const genreSetA = new Set(creatorSummary.genres.map((g) => g.toLowerCase()));
+  const sharedGenres = partnerSummary.genres.filter((g) => genreSetA.has(g.toLowerCase()));
+
+  const bpmScore = Math.max(0, 28 - Math.abs(creatorSummary.avgBpm - partnerSummary.avgBpm) * 0.6);
+  const unionArtists = Math.max(1, new Set([...artistSetA, ...partnerSummary.artists.map((a) => a.toLowerCase())]).size);
+  const artistScore = Math.min(40, (sharedArtists.length / unionArtists) * 110);
+  const unionGenres = Math.max(1, new Set([...genreSetA, ...partnerSummary.genres.map((g) => g.toLowerCase())]).size);
+  const genreScore = Math.min(32, (sharedGenres.length / unionGenres) * 65);
+  const matchScore = Math.max(46, Math.min(99, Math.round(32 + artistScore + genreScore + bpmScore)));
+
+  const seenKeys = new Set<string>();
+  const blendedTracks: Track[] = [];
+  const maxLen = Math.max(creatorSummary.tracks.length, partnerSummary.tracks.length);
+  for (let i = 0; i < maxLen && blendedTracks.length < 36; i += 1) {
+    const pair = [
+      creatorSummary.tracks[i] ? { ...creatorSummary.tracks[i], sourceTag: `Blend · ${creatorSummary.name}` } : null,
+      partnerSummary.tracks[i] ? { ...partnerSummary.tracks[i], sourceTag: `Blend · ${partnerSummary.name}` } : null
+    ];
+    for (const item of pair) {
+      if (!item) continue;
+      const primary = String(item.artist || '').split(/\s*(?:,|feat\.?|ft\.?|&| x )\s*/i)[0].trim().toLowerCase();
+      const key = `${item.title.toLowerCase()}::${primary}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      blendedTracks.push(item);
+    }
+  }
+
+  return {
+    blendCode,
+    creatorId: params.listenerId,
+    creatorName: creatorSummary.name,
+    partnerId: sanitizeId(params.partnerId, 'persona', 96),
+    partnerName: partnerSummary.name,
+    title: sanitizeText(params.title, 96, `${creatorSummary.name} + ${partnerSummary.name}`),
+    matchScore,
+    sharedArtists: sharedArtists.slice(0, 8),
+    sharedGenres: sharedGenres.slice(0, 8),
+    blendedTracks,
+    creatorProfile: {
+      name: creatorSummary.name,
+      artists: creatorSummary.artists,
+      genres: creatorSummary.genres,
+      avgBpm: creatorSummary.avgBpm
+    },
+    partnerProfile: {
+      name: partnerSummary.name,
+      artists: partnerSummary.artists,
+      genres: partnerSummary.genres,
+      avgBpm: partnerSummary.avgBpm
+    },
+    status: 'matched',
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
 export async function fetchListenerBlends(
   listenerId: string,
   forceRefresh = false
@@ -602,44 +961,42 @@ export async function fetchListenerBlends(
   const cleanId = sanitizeId(listenerId, '', 96);
   if (!cleanId) return [];
 
-  if (!forceRefresh && typeof window !== 'undefined') {
-    try {
-      const raw = window.localStorage.getItem(`${BLENDS_CACHE_PREFIX}${cleanId}`);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { blends?: BlendRoom[]; cachedAt?: number };
-        if (Array.isArray(parsed.blends) && Date.now() - (parsed.cachedAt || 0) < BLENDS_CACHE_TTL_MS) {
-          return parsed.blends;
-        }
-      }
-    } catch {
-      // Ignore cache error
-    }
+  const cached = readLocalBlendsCache(cleanId);
+  if (!hasCloudSessionHint()) {
+    return cached?.blends || [];
+  }
+
+  if (!forceRefresh && cached && Date.now() - cached.cachedAt < BLENDS_CACHE_TTL_MS) {
+    return cached.blends;
+  }
+
+  if (Date.now() < readCloudBackoffUntil()) {
+    return cached?.blends || [];
   }
 
   try {
-    const res = await fetch(`/api/blend?listenerId=${encodeURIComponent(cleanId)}`);
-    if (!res.ok) return [];
+    const res = await fetch(`/api/blend?listenerId=${encodeURIComponent(cleanId)}`, {
+      credentials: 'include'
+    });
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) recordCloudBackoff();
+      return cached?.blends || [];
+    }
     const data = (await res.json()) as { blends?: BlendRoom[] };
     const list = Array.isArray(data.blends) ? data.blends : [];
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(
-          `${BLENDS_CACHE_PREFIX}${cleanId}`,
-          JSON.stringify({ blends: list, cachedAt: Date.now() })
-        );
-      } catch {
-        // Ignore quota error
-      }
-    }
+    clearCloudBackoff();
+    writeLocalBlendsCache(cleanId, list);
     return list;
   } catch {
-    return [];
+    return cached?.blends || [];
   }
 }
 
 export async function fetchBlendByCode(code: string): Promise<BlendRoom | null> {
   try {
-    const res = await fetch(`/api/blend?code=${encodeURIComponent(code.trim().toUpperCase())}`);
+    const res = await fetch(`/api/blend?code=${encodeURIComponent(code.trim().toUpperCase())}`, {
+      credentials: 'include'
+    });
     if (!res.ok) return null;
     const data = (await res.json()) as { blend?: BlendRoom };
     return data.blend || null;
@@ -655,10 +1012,22 @@ export async function createBlendInNeon(params: {
   partnerId?: string;
   partnerTracks?: Track[];
 }): Promise<BlendRoom | null> {
+  const { listenerId, displayName } = getOrCreateListenerIdentity();
+  const localSave = () => {
+    const room = buildLocalBlendRoom({ listenerId, displayName, ...params });
+    const prev = readLocalBlendsCache(listenerId)?.blends || [];
+    writeLocalBlendsCache(listenerId, [room, ...prev].slice(0, 25));
+    return room;
+  };
+
+  if (!hasCloudSessionHint() || Date.now() < readCloudBackoffUntil()) {
+    return localSave();
+  }
+
   try {
-    const { listenerId, displayName } = getOrCreateListenerIdentity();
     const res = await fetch('/api/blend', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'create_blend',
@@ -667,14 +1036,22 @@ export async function createBlendInNeon(params: {
         ...params
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) {
+        recordCloudBackoff();
+        return localSave();
+      }
+      return null;
+    }
     const data = (await res.json()) as { blend?: BlendRoom };
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(`${BLENDS_CACHE_PREFIX}${listenerId}`);
     }
+    clearCloudBackoff();
     return data.blend || null;
   } catch {
-    return null;
+    recordCloudBackoff();
+    return localSave();
   }
 }
 
@@ -683,6 +1060,7 @@ export async function joinBlendInNeon(blendCode: string, tracks: Track[]): Promi
     const { listenerId, displayName } = getOrCreateListenerIdentity();
     const res = await fetch('/api/blend', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'join_blend',
@@ -704,10 +1082,22 @@ export async function joinBlendInNeon(blendCode: string, tracks: Track[]): Promi
 }
 
 export async function deleteBlendInNeon(blendCode: string): Promise<BlendRoom[] | null> {
+  const { listenerId } = getOrCreateListenerIdentity();
+  const deleteLocal = () => {
+    const prev = readLocalBlendsCache(listenerId)?.blends || [];
+    const filtered = prev.filter((b) => b.blendCode !== blendCode);
+    writeLocalBlendsCache(listenerId, filtered);
+    return filtered;
+  };
+
+  if (!hasCloudSessionHint() || Date.now() < readCloudBackoffUntil()) {
+    return deleteLocal();
+  }
+
   try {
-    const { listenerId } = getOrCreateListenerIdentity();
     const res = await fetch('/api/blend', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'delete_blend',
@@ -715,24 +1105,29 @@ export async function deleteBlendInNeon(blendCode: string): Promise<BlendRoom[] 
         blendCode
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) {
+        recordCloudBackoff();
+        return deleteLocal();
+      }
+      return null;
+    }
     const data = (await res.json()) as { blends?: BlendRoom[] };
     const list = Array.isArray(data.blends) ? data.blends : [];
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(
-        `${BLENDS_CACHE_PREFIX}${listenerId}`,
-        JSON.stringify({ blends: list, cachedAt: Date.now() })
-      );
-    }
+    clearCloudBackoff();
+    writeLocalBlendsCache(listenerId, list);
     return list;
   } catch {
-    return null;
+    recordCloudBackoff();
+    return deleteLocal();
   }
 }
 
 export async function fetchSharedAlbum(shareCode: string): Promise<UserPlaylist | null> {
   try {
-    const res = await fetch(`/api/blend?albumCode=${encodeURIComponent(shareCode.trim().toUpperCase())}`);
+    const res = await fetch(`/api/blend?albumCode=${encodeURIComponent(shareCode.trim().toUpperCase())}`, {
+      credentials: 'include'
+    });
     if (!res.ok) return null;
     const data = (await res.json()) as { album?: UserPlaylist };
     return data.album || null;
@@ -744,10 +1139,40 @@ export async function fetchSharedAlbum(shareCode: string): Promise<UserPlaylist 
 export async function cloneSharedAlbumToNeon(
   shareCode: string
 ): Promise<CloudLibrarySnapshot | null> {
+  const { listenerId, displayName } = getOrCreateListenerIdentity();
+  const cloneLocally = async (): Promise<CloudLibrarySnapshot | null> => {
+    const sharedAlbum = await fetchSharedAlbum(shareCode);
+    if (!sharedAlbum) return null;
+    const cached = readCachedLibrary(listenerId);
+    const base = cached?.snapshot || buildEmptySnapshot(listenerId, displayName);
+    const nextSnap = applyOptimisticMutation(base, 'create_album', {
+      name: sharedAlbum.name,
+      description: sharedAlbum.description || '',
+      coverUrl: sharedAlbum.coverUrl || sharedAlbum.tracks[0]?.coverUrl || '',
+      initialTrack: sharedAlbum.tracks[0]
+    });
+    const createdId = nextSnap.albums[0]?.id;
+    let updatedSnap = nextSnap;
+    if (createdId) {
+      for (const extra of sharedAlbum.tracks.slice(1)) {
+        updatedSnap = applyOptimisticMutation(updatedSnap, 'add_to_album', {
+          albumId: createdId,
+          track: extra
+        });
+      }
+    }
+    writeCachedLibrary(listenerId, updatedSnap);
+    return updatedSnap;
+  };
+
+  if (!hasCloudSessionHint() || Date.now() < readCloudBackoffUntil()) {
+    return cloneLocally();
+  }
+
   try {
-    const { listenerId, displayName } = getOrCreateListenerIdentity();
     const res = await fetch('/api/blend', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'clone_shared_album',
@@ -756,14 +1181,22 @@ export async function cloneSharedAlbumToNeon(
         shareCode: shareCode.trim().toUpperCase()
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isQuotaOrServiceError(res.status)) {
+        recordCloudBackoff();
+        return cloneLocally();
+      }
+      return null;
+    }
     const data = (await res.json()) as { snapshot?: CloudLibrarySnapshot };
     if (data.snapshot && data.snapshot.connected) {
+      clearCloudBackoff();
       writeCachedLibrary(listenerId, data.snapshot, Date.now());
       return data.snapshot;
     }
     return null;
   } catch {
-    return null;
+    recordCloudBackoff();
+    return cloneLocally();
   }
 }

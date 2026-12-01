@@ -6,6 +6,7 @@ import {
   isPrivyConfigured,
   verifyPrivyAccessToken
 } from './_privy.mjs';
+import { createSignedSessionToken, guardApiRequest, verifySignedSessionToken } from './_security.mjs';
 
 const SESSION_COOKIE_NAME = 'sonacast_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -123,15 +124,45 @@ function getProvidersMeta() {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', req?.headers?.origin || '*');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Cache-Control', 'no-store');
-
-  if (req.method === 'OPTIONS') {
-    res.status(200).end();
+  if (!guardApiRequest(req, res, { allowedMethods: ['GET', 'POST', 'OPTIONS'] })) {
     return;
+  }
+
+  // Fast-path stateless GET /api/auth BEFORE opening any Postgres connection (0 ms DB CPU)
+  if (req.method === 'GET') {
+    const rawToken = extractSessionToken(req);
+    if (!rawToken) {
+      res.status(200).json({
+        connected: true,
+        authenticated: false,
+        user: null,
+        providers: getProvidersMeta()
+      });
+      return;
+    }
+
+    if (rawToken.startsWith('sc1.')) {
+      const verified = verifySignedSessionToken(rawToken);
+      if (verified.valid) {
+        res.status(200).json({
+          connected: true,
+          authenticated: true,
+          user: verified.user,
+          providers: getProvidersMeta(),
+          stateless: true
+        });
+        return;
+      }
+      clearSessionCookie(res, req);
+      res.status(200).json({
+        connected: true,
+        authenticated: false,
+        user: null,
+        providers: getProvidersMeta()
+      });
+      return;
+    }
   }
 
   const sql = getSql();
@@ -185,10 +216,16 @@ export default async function handler(req, res) {
         return;
       }
 
+      const publicUser = serializePublicUser(row);
+      const upgradedToken = createSignedSessionToken(publicUser, SESSION_MAX_AGE_SECONDS);
+      if (upgradedToken) {
+        setSessionCookie(res, req, upgradedToken);
+      }
+
       res.status(200).json({
         connected: true,
         authenticated: true,
-        user: serializePublicUser(row),
+        user: publicUser,
         providers: getProvidersMeta()
       });
       return;
@@ -285,7 +322,10 @@ export default async function handler(req, res) {
           RETURNING id, email, display_name, listener_id, auth_provider, privy_did, embedded_solana_wallet, created_at, last_login_at
         `;
 
-        const rawToken = randomBytes(32).toString('hex');
+        const publicUser = serializePublicUser(inserted[0]);
+        const rawToken =
+          createSignedSessionToken(publicUser, SESSION_MAX_AGE_SECONDS) ||
+          randomBytes(32).toString('hex');
         const tokenHash = hashSessionToken(rawToken);
         const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
 
@@ -299,7 +339,7 @@ export default async function handler(req, res) {
           ok: true,
           connected: true,
           authenticated: true,
-          user: serializePublicUser(inserted[0]),
+          user: publicUser,
           providers: getProvidersMeta()
         });
         return;
@@ -336,7 +376,10 @@ export default async function handler(req, res) {
           RETURNING id, email, display_name, listener_id, auth_provider, privy_did, embedded_solana_wallet, created_at, last_login_at
         `;
 
-        const rawToken = randomBytes(32).toString('hex');
+        const publicUser = serializePublicUser(updatedRows[0] || userRow);
+        const rawToken =
+          createSignedSessionToken(publicUser, SESSION_MAX_AGE_SECONDS) ||
+          randomBytes(32).toString('hex');
         const tokenHash = hashSessionToken(rawToken);
         const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
 
@@ -350,7 +393,7 @@ export default async function handler(req, res) {
           ok: true,
           connected: true,
           authenticated: true,
-          user: serializePublicUser(updatedRows[0] || userRow),
+          user: publicUser,
           providers: getProvidersMeta()
         });
         return;
@@ -464,7 +507,10 @@ export default async function handler(req, res) {
           userRecord = inserted[0];
         }
 
-        const rawToken = randomBytes(32).toString('hex');
+        const publicUser = serializePublicUser(userRecord);
+        const rawToken =
+          createSignedSessionToken(publicUser, SESSION_MAX_AGE_SECONDS) ||
+          randomBytes(32).toString('hex');
         const tokenHash = hashSessionToken(rawToken);
         const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
 
@@ -478,7 +524,7 @@ export default async function handler(req, res) {
           ok: true,
           connected: true,
           authenticated: true,
-          user: serializePublicUser(userRecord),
+          user: publicUser,
           providers: getProvidersMeta()
         });
         return;

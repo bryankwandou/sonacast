@@ -9,6 +9,7 @@ import {
   sanitizeId,
   sanitizeText
 } from './_db.mjs';
+import { guardApiRequest } from './_security.mjs';
 
 function makeCode(prefix) {
   return `${prefix}-${crypto.randomBytes(2).toString('hex').toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
@@ -127,6 +128,9 @@ function formatBlendRow(row) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  if (!guardApiRequest(req, res, { allowedMethods: ['GET', 'POST', 'OPTIONS'] })) {
+    return;
+  }
   const sql = getSql();
   if (!sql) {
     res.status(503).json({ connected: false, error: 'Database not configured' });
