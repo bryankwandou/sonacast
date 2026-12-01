@@ -151,8 +151,9 @@
 
 /* 1 GB Low-RAM compositor & offscreen list virtualization optimizations */
 html[data-low-ram='true'] [class*='backdrop-blur'] {
-  backdrop-filter: none !important;
+  --tw-backdrop-blur: none;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 html[data-low-ram='true'] * {
