@@ -1147,7 +1147,15 @@ export default function App() {
             (t) => t && t.id && !rankedFresh.some((r) => r.id === t.id) && !headIds.has(t.id)
           );
           const fallbackTail = selectCohesiveCandidatePool(seedTrack, rawTail, 1);
-          const merged = [...preservedHead, ...rankedFresh, ...fallbackTail].slice(-50);
+          const rankedTail = buildSmartQueueFromPool(
+            seedTrack,
+            fallbackTail,
+            recStateRef.current.recentTracks,
+            recStateRef.current,
+            activeMoodRef.current,
+            12
+          );
+          const merged = [...preservedHead, ...rankedFresh, ...rankedTail].slice(-50);
           queueRef.current = merged;
           return merged;
         }
@@ -2199,7 +2207,14 @@ export default function App() {
                 safeFallback.length > 0
                   ? safeFallback
                   : selectCohesiveCandidatePool(seed, gatherLocalCandidatePool(seed.id), 1);
-              additions = allCohesive.slice(0, 10);
+              additions = buildSmartQueueFromPool(
+                seed,
+                allCohesive,
+                recStateRef.current.recentTracks,
+                recStateRef.current,
+                activeMoodRef.current,
+                12
+              );
             }
             const nextAuto =
               additions[0] ||
@@ -3755,7 +3770,7 @@ export default function App() {
         .then((reg) => {
           reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     if (typeof window.caches !== 'undefined') {
       window.caches

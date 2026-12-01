@@ -213,16 +213,11 @@ export const SONIC_CLASS_PROFILES: Record<SonicClassId, SonicClassProfile> = {
       'jacson seran', 'jecson zeran', 'justy aldrin', 'vicky salamor', 'mario g klau', 'gihon marel',
       'ecko show', 'raim laode', 'chesylino', 'gery gany', 'shine of black',
       'ona hetharua', 'mitha talahatu', 'glen sebastian', 'glenn sebastian', 'doddie latuharhary',
-      'yochen amos', 'whllyano', 'nyong franco', 'dj qhelfin', 'marvey kaya',
-      'aldy maldini', 'faris adam', 'diva aurel', 'tenxi', 'naykilla', 'jemsii', 'm.a.c', 'mor m.a.c', 'mac papua',
-      'nino minggo', 'ichad bless', 'osen hutasoit', 'vicky sianipar', 'trio ambisi',
-      'kapthenpurek', 'putry pasanea', 'putri pasanea', 'mona latumahina', 'willy sopacua',
-      'chaken supusepa', 'ryo domara', 'piche kota', 'novia bachmid', 'yopie latul',
-      'loela drakel', 'boniex', 'trio elexis', 'verry klau', 'floo keytimu', 'uncle east',
-      'randy husain', 'djipeng', 'lhc makassar', 'd ari', 'alan3m', 'edhoo jubi',
-      'philips jubi', 'irsan yd', 'boorcay', 'etgard kalengke', 'omhand v', 'ajay damima',
-      'wahyu selow', 'fresh boy', 'pelita timur', 'lampu1comedy', 'new gvme', 'eno smaper',
-      'timur', 'ambon', 'papua', 'kupang', 'manado', 'ntt'
+      'yochen amos', 'whllyano', 'nyong franco', 'marvey kaya',
+      'faris adam', 'diva aurel', 'tenxi', 'naykilla', 'jemsii', 'm.a.c', 'mor m.a.c', 'mac papua',
+      'nino minggo', 'ichad bless', 'kapthenpurek', 'putry pasanea', 'putri pasanea',
+      'mona latumahina', 'willy sopacua', 'chaken supusepa', 'ryo domara', 'piche kota',
+      'novia bachmid', 'yopie latul', 'loela drakel', 'eno smaper', 'chelz'
     ]
   },
   indo_pop_ballad: {
@@ -453,19 +448,74 @@ const TIMUR_TITLE_CUES =
   /\b(karna su sayang|tabola bale|mode pesawat|bale pulang|sa stop|sa sayang|sa tra|sa lelah|sa cinta|sa suka|sa kecewa|sa sunyi|sa menyerah|sa harus|sa janji|sa mau|sa rindu|sa pu|sa su|sa bilang|sa tunggu|sa jaga|sa pergi|sa pigi|sa pulang|sa sendiri|sa sandiri|sa bosan|ko tra|ko su|ko pu|ko tenang|ko biasa|ko bukan|ko siapa|ko bilang|ko pigi|ko lupa|ko tau|trada|jang ganggu|jang main|jang balikan|kaka main salah|aduh mamae|nona ambon|nona papua|nona kupang|nona manado|nona timur|nyong timur|ste cu|stecu|pica pica|garam dan madu|garam & madu|par ale|rumah par ale|deng dia|so bilang|su tunggu|su tra|su kalah|su bosan|beta rindu|beta sayang|beta salah|beta mau|beta janji|ale pung|orang pung|tamang pung|beta pung|pung sayang|pung kisah|pigi jo|sejak se pigi|se pigi|bintang trada|mama su tunggu|hits timur|lagu timur|rindu timur|orang timur|jaga orang pu jodoh|pu jodoh|pu hati|cuma saya|orang baru lebe gacor|lebe gacor|ubur ubur ikan lele|ngapain repot|ora urus|baju hitam|se dimana|se yang paksa|cinta beda agama|cinta sakota|cinta seng pakai spasi|orang ketiga|orang katiga|tuhan beta mau dia|paleng bae|rindu rumah|janji putih|ambon manise|gandong|taguling|gogoriso|so tanta|ta lipa|body pata|salting gila|masih sandiri|luka kanapa|bilang sa|mungkin ale|kalah harta|ujung taong|baku sayang|baku jaga|hitung hitung|babak terakhir|lesung pipi|komang|iqro)\b/i;
 
 const TIMUR_PARTY_VIRAL_TITLE_RE =
-  /\b(tabola bale|mode pesawat|pica pica|stecu|ste cu|ngapain repot|orang baru lebe gacor|lebe gacor|gacor|orang timur|ora urus|taguling|ubur ubur ikan lele|garam & madu|garam dan madu|karna su sayang|jang ganggu|ambon manise|kaka main salah|cuma saya|sa stop mabok|nona ambon|nona timur|nyong timur|bale pulang|aduh mamae|jaga orang pu jodoh|salting gila|body pata|joget timur)\b/i;
+  /\b(tabola bale|mode pesawat|pica pica 2|pica pica|stecu|ste cu|ngapain repot|orang baru lebe gacor|lebe gacor|gacor|orang timur|ora urus|taguling-guling|taguling guling|taguling|ubur ubur ikan lele|garam & madu|garam dan madu|sakit dadaku|karna su sayang|jang ganggu|ambon manise|kaka main salah|cuma saya|nona ambon|nona timur|nyong timur|bale pulang ii|bale pulang 2|bale pulang|aduh mamae|sio ado|jaga orang pu jodoh|salting gila|body pata|joget timur)\b/i;
 
 const TIMUR_GALAU_AMBON_TITLE_RE =
   /\b(tamang pung kisah|rindu rumah|rumah par ale|sa lelah|sejak se pigi|se yang paksa|cinta beda agama|cinta seng pakai spasi|orang ketiga|orang katiga|tuhan beta mau dia|janji putih|cinta sakota|beta salah apa|beta janji|paleng bae|semata karenamu|rusuk|gagal berjuang|sa menyerah|lesung pipi|komang|rindu mama|sa rindu|seng bisa jauh|bukan takdirku|sa sunyi|sa harus sendiri|sayang)\b/i;
 
 const VIRAL_TIMUR_SIGNATURE_TITLE_RE =
-  /\b(tabola bale|mode pesawat|pica pica|stecu|ste cu|ngapain repot|orang baru lebe gacor|orang timur|ora urus|taguling|ubur ubur ikan lele|garam & madu|garam dan madu|karna su sayang|bale pulang|jang ganggu|ambon manise|kaka main salah|cuma saya|jaga orang pu jodoh|nona ambon|sa stop mabok|tamang pung kisah|rindu rumah|rumah par ale|sa lelah|sejak se pigi|se yang paksa|cinta beda agama|cinta seng pakai spasi|orang ketiga|orang katiga|tuhan beta mau dia|janji putih|cinta sakota|beta salah apa|paleng bae|semata karenamu|rusuk|gagal berjuang|sa menyerah|lesung pipi)\b/i;
+  /\b(tabola bale|mode pesawat|pica pica 2|pica pica|stecu|ste cu|ngapain repot|orang baru lebe gacor|orang timur|ora urus|taguling-guling|taguling guling|taguling|ubur ubur ikan lele|garam & madu|garam dan madu|sakit dadaku|karna su sayang|bale pulang ii|bale pulang 2|bale pulang|jang ganggu|ambon manise|kaka main salah|cuma saya|jaga orang pu jodoh|nona ambon|aduh mamae|sio ado|tamang pung kisah|rindu rumah|rumah par ale|sa lelah|sejak se pigi|se yang paksa|cinta beda agama|cinta seng pakai spasi|orang ketiga|orang katiga|tuhan beta mau dia|janji putih|cinta sakota|beta salah apa|paleng bae|semata karenamu|rusuk|gagal berjuang|sa menyerah|lesung pipi)\b/i;
 
 const NON_ORIGINAL_REMIX_COVER_RE =
-  /\b(mix\s+mf|remake|remix|bootleg|mashup|jedag\s*jedug|slowed|sped\s*up|dj\s+\w+|koplo\s+version|versi\s+(?:koplo|dangdut|dj|remix|acoustic|akustik)|cover|karaoke|instrumental\s+version)\b/i;
+  /\b(mix\s+mf|remake|remix|bootleg|mashup|jedag\s*jedug|slowed|sped\s*up|reverb|dj\s+\w+|breakbeat|funkot|koplo\s+version|versi\s+(?:koplo|dangdut|dj|remix|acoustic|akustik|regae|reggae)|cover|karaoke|minus\s+one|instrumental\s+version|acoustic\s+version|live\s+(?:at|version|performance|concert|session)|unplugged)\b/i;
 
 const KOPLO_CROSSOVER_ARTIST_RE =
   /\b(arlida putri|difarina indra|happy asmara|denny caknan|yeni inka|niken salindry|shinta arsinta|esa risty|via vallen|nella kharisma|vita alvia)\b/i;
+
+const NON_POP_TIMUR_SUBGENRE_RE =
+  /\b(rohani|pujian|penyembahan|worship|gospel|haleluya|halleluja|yesus|tuhan\s+yesus|kristus|gereja|natal|christmas|mazmur|kidung|paduan\s+suara|choir|koor|hosana|lagu\s+daerah|tradisional|traditional|folk\s+song|tari\s+\w+|tifa|sasando|kolintang|gondang|tortor|batak|trio\s+ambisi|trio\s+elexis|osen\s+hutasoit|vicky\s+sianipar|campursari|keroncong|qasidah|sholawat|yospan|sajojo|yamko\s+rambe|apuse|rasa\s+sayange|ayo\s+mama|buka\s+pintu|hela\s+rotane|lampu1comedy|comedy|komedi|parodi|parody|ngakak|prank|nonstop|medley|full\s+album|kumpulan\s+lagu|organ\s+tunggal|electone|elekton|horeg|bass\s+glerr|full\s+bass|cek\s+sound|check\s+sound|rap\s+cypher|freestyle\s+battle)\b/i;
+
+export type TimurSubcluster = 'timur_party_viral' | 'timur_ambon_galau' | 'timur_regional_niche';
+
+export function isExcludedNonPopTimur(
+  track: Pick<Track, 'title' | 'artist'> & Partial<Pick<Track, 'album' | 'genre'>>
+): boolean {
+  const titleLower = String(track.title || '').toLowerCase();
+  const artistLower = String(track.artist || '').toLowerCase();
+  const albumLower = String(track.album || '').toLowerCase();
+  const genreLower = String(track.genre || '').toLowerCase();
+  const titleAlbum = `${titleLower} ${albumLower}`;
+  const fullText = `${titleLower} ${artistLower} ${albumLower} ${genreLower}`;
+  return (
+    NON_POP_TIMUR_SUBGENRE_RE.test(fullText) ||
+    NON_ORIGINAL_REMIX_COVER_RE.test(titleAlbum) ||
+    KOPLO_CROSSOVER_ARTIST_RE.test(artistLower)
+  );
+}
+
+export function isQualifiedPopTimurHit(
+  track: Pick<Track, 'title' | 'artist' | 'genre' | 'bpm'> &
+    Partial<Pick<Track, 'album' | 'lyrics' | 'popularityRank' | 'youtubeViews' | 'streamSource'>>
+): boolean {
+  if (classifyTrackTier(track).classId !== 'indo_timur_hits') return false;
+  if (isExcludedNonPopTimur(track)) return false;
+  const titleLower = String(track.title || '').toLowerCase();
+  const dzRank = Number(track.popularityRank) || 0;
+  const ytViews = Number(track.youtubeViews) || 0;
+  return (
+    VIRAL_TIMUR_SIGNATURE_TITLE_RE.test(titleLower) ||
+    dzRank >= 300_000 ||
+    ytViews >= 2_500_000
+  );
+}
+
+export function getTimurSubcluster(
+  track: Pick<Track, 'title' | 'artist' | 'genre' | 'bpm'> &
+    Partial<Pick<Track, 'album' | 'lyrics' | 'popularityRank' | 'youtubeViews' | 'streamSource'>>
+): TimurSubcluster {
+  if (!isQualifiedPopTimurHit(track)) {
+    return 'timur_regional_niche';
+  }
+  const titleLower = String(track.title || '').toLowerCase();
+  if (TIMUR_GALAU_AMBON_TITLE_RE.test(titleLower) && !TIMUR_PARTY_VIRAL_TITLE_RE.test(titleLower)) {
+    return 'timur_ambon_galau';
+  }
+  if (TIMUR_PARTY_VIRAL_TITLE_RE.test(titleLower)) {
+    return 'timur_party_viral';
+  }
+  const bpm = track.bpm > 40 ? track.bpm : 112;
+  return bpm <= 104 ? 'timur_ambon_galau' : 'timur_party_viral';
+}
 
 const TIMUR_DIALECT_PAIR_RE =
   /\b(?:sa|ko|beta|ale|katong|kitorang|ngana|torang|dorang)\s+(?:su|tra|pu|pung|lelah|cinta|suka|sayang|rindu|kecewa|sunyi|menyerah|harus|janji|mau|bilang|tunggu|jaga|pergi|pigi|pulang|bale|sendiri|sandiri|tetap|percaya|masih|takut|rasa|coba|lupa|minta|stop|bosan|bukan|siapa|biasa|tenang|tau|tahu|kasih|salah|kalah|paksa|hati|hilang|setia|sakit|sedih|bahagia|manis|gila|main|dapat|punya)\b/i;
@@ -1409,11 +1459,20 @@ export function computeTrackMusicFlags(
   else if (lang === 'en') regionalScene = 'us_uk_mainstream';
 
   // 2. subgenre_style
+  const timurSubcluster: TimurSubcluster =
+    tier.classId === 'indo_timur_hits' ? getTimurSubcluster(track) : 'timur_regional_niche';
   let subgenreStyle = 'contemporary_pop';
   switch (tier.classId) {
     case 'piano_neoclassical': subgenreStyle = 'neoclassical_piano'; break;
     case 'soundtrack_epic': subgenreStyle = 'orchestral_score'; break;
-    case 'indo_timur_hits': subgenreStyle = vec.energy >= 0.68 ? 'eastern_dance_groove' : 'eastern_romantic_pop'; break;
+    case 'indo_timur_hits':
+      subgenreStyle =
+        timurSubcluster === 'timur_party_viral'
+          ? 'eastern_pop_viral_hit'
+          : timurSubcluster === 'timur_ambon_galau'
+            ? 'eastern_romantic_pop'
+            : 'eastern_regional_deep_cut';
+      break;
     case 'indo_pop_ballad': subgenreStyle = vec.energy <= 0.52 ? 'soulful_ballad' : 'modern_indo_pop'; break;
     case 'indo_band_rock': subgenreStyle = 'melodic_pop_rock'; break;
     case 'indo_indie_folk': subgenreStyle = 'indie_folk_alt'; break;
@@ -1498,20 +1557,31 @@ export function computeTrackMusicFlags(
   // 12. popularity_tier (real global & regional hit prominence)
   const ytViews = Number(track.youtubeViews) || 0;
   const dzRank = Number(track.popularityRank) || 0;
+  const isExcludedTimur = tier.classId === 'indo_timur_hits' && isExcludedNonPopTimur(track);
   const isNonOriginal =
     NON_ORIGINAL_REMIX_COVER_RE.test(`${titleLower} ${albumLower}`) ||
-    (tier.classId === 'indo_timur_hits' && KOPLO_CROSSOVER_ARTIST_RE.test(artistLower));
+    (tier.classId === 'indo_timur_hits' && KOPLO_CROSSOVER_ARTIST_RE.test(artistLower)) ||
+    isExcludedTimur;
   const isViralTimurSignature =
     tier.classId === 'indo_timur_hits' &&
     !isNonOriginal &&
     VIRAL_TIMUR_SIGNATURE_TITLE_RE.test(titleLower);
 
   let popularityTier = 'regional_popular';
-  if (ytViews >= 100_000_000 || dzRank >= 750_000 || track.streamSource === 'studio-master') popularityTier = 'global_mega_hit';
-  else if (ytViews >= 10_000_000 || dzRank >= 300_000 || isViralTimurSignature) popularityTier = 'mainstream_hit';
-  else if (ytViews >= 1_000_000 || dzRank >= 80_000 || isRecognizedCatalogArtist(track)) popularityTier = 'regional_popular';
-  else if (ytViews >= 50_000 || dzRank >= 15_000) popularityTier = 'rising_indie';
-  else popularityTier = 'deep_cut';
+  if (tier.classId === 'indo_timur_hits') {
+    if (isExcludedTimur) popularityTier = 'deep_cut';
+    else if (ytViews >= 100_000_000 || dzRank >= 750_000 || track.streamSource === 'studio-master') popularityTier = 'global_mega_hit';
+    else if (ytViews >= 10_000_000 || dzRank >= 300_000 || isViralTimurSignature) popularityTier = 'mainstream_hit';
+    else if (ytViews >= 2_500_000 || dzRank >= 150_000) popularityTier = 'regional_popular';
+    else if (ytViews >= 200_000 || dzRank >= 40_000) popularityTier = 'rising_indie';
+    else popularityTier = 'deep_cut';
+  } else {
+    if (ytViews >= 100_000_000 || dzRank >= 750_000 || track.streamSource === 'studio-master') popularityTier = 'global_mega_hit';
+    else if (ytViews >= 10_000_000 || dzRank >= 300_000) popularityTier = 'mainstream_hit';
+    else if (ytViews >= 1_000_000 || dzRank >= 80_000 || isRecognizedCatalogArtist(track)) popularityTier = 'regional_popular';
+    else if (ytViews >= 50_000 || dzRank >= 15_000) popularityTier = 'rising_indie';
+    else popularityTier = 'deep_cut';
+  }
 
   // 13. release_format
   let releaseFormat = 'studio_single';
@@ -1545,9 +1615,11 @@ export function computeTrackMusicFlags(
   else if (tier.classId === 'indo_koplo_dangdut') rhythmFeel = 'koplo_percussion';
   else if (tier.classId === 'indo_timur_hits') {
     rhythmFeel =
-      TIMUR_GALAU_AMBON_TITLE_RE.test(titleLower) && !TIMUR_PARTY_VIRAL_TITLE_RE.test(titleLower)
-        ? 'timur_ballad_sway'
-        : 'reggae_bounce';
+      timurSubcluster === 'timur_regional_niche'
+        ? 'regional_folk_or_niche'
+        : timurSubcluster === 'timur_ambon_galau'
+          ? 'timur_ballad_sway'
+          : 'reggae_bounce';
   }
   else if (tier.classId === 'hiphop_rap_trap') rhythmFeel = 'half_time_trap';
   else if (['rnb_late_soul', 'latin_global', 'electronic_dance_synth', 'jazz_blues_acoustic'].includes(tier.classId)) rhythmFeel = 'syncopated_groove';
@@ -1589,7 +1661,7 @@ export function computeTrackMusicFlags(
 
   // 25. viral_momentum (separates chart/editorial hits from deep cuts & remixes)
   let viralMomentum = 'catalog_standard';
-  if (!isNonOriginal) {
+  if (!isNonOriginal && !isExcludedTimur) {
     if (
       ytViews >= 50_000_000 ||
       dzRank >= 800_000 ||
@@ -1612,10 +1684,7 @@ export function computeTrackMusicFlags(
   let coListenCluster = 'global_pop_chart';
   switch (tier.classId) {
     case 'indo_timur_hits':
-      coListenCluster =
-        TIMUR_GALAU_AMBON_TITLE_RE.test(titleLower) && !TIMUR_PARTY_VIRAL_TITLE_RE.test(titleLower)
-          ? 'timur_ambon_galau'
-          : 'timur_party_viral';
+      coListenCluster = timurSubcluster;
       break;
     case 'indo_pop_ballad':
       coListenCluster = regionalScene === 'indo_minang_melayu' ? 'indo_minang_melayu' : 'indo_pop_mainstream';
@@ -1755,15 +1824,20 @@ export function scoreCandidateTrack(
     score -= 60;
   }
 
+  const candIsNicheTimur =
+    candClass.classId === 'indo_timur_hits' &&
+    (candFlags.dimensions.co_listen_cluster === 'timur_regional_niche' || isExcludedNonPopTimur(candidate));
+
   if (
     candArtist &&
+    !candIsNicheTimur &&
     seedClass.peerArtists.some((peer) => {
       const p = peer.toLowerCase();
       return candArtist === p || isWordBoundaryMatch(candArtist, p);
     })
   ) {
     score += 42;
-  } else if (isRecognizedCatalogArtist(candidate)) {
+  } else if (isRecognizedCatalogArtist(candidate) && !candIsNicheTimur) {
     score += 22;
   } else if (
     mood === 'all' &&
@@ -1771,6 +1845,7 @@ export function scoreCandidateTrack(
     !(
       candClass.classId === seedClass.classId &&
       seedFlags.dimensions.regional_scene === candFlags.dimensions.regional_scene &&
+      !candIsNicheTimur &&
       flagSim.similarity >= 0.5
     )
   ) {
@@ -1834,11 +1909,28 @@ export function scoreCandidateTrack(
 
   // Directional Popularity & Viral Momentum (Spotify-style popular hit priority over obscure B-sides)
   if (candFlags.dimensions.viral_momentum === 'chart_viral_hit') {
-    score += 68;
+    score += 90;
   } else if (candFlags.dimensions.viral_momentum === 'editorial_signature') {
-    score += 46;
+    score += 60;
   } else if (candFlags.dimensions.viral_momentum === 'steady_popular') {
-    score += 18;
+    score += 20;
+  }
+
+  if (seedClass.classId === 'indo_timur_hits') {
+    const seedTimurCluster = seedFlags.dimensions.co_listen_cluster;
+    const candTimurCluster = candFlags.dimensions.co_listen_cluster;
+    if (seedTimurCluster !== 'timur_regional_niche') {
+      if (candClass.classId === 'indo_timur_hits' && (candTimurCluster === 'timur_regional_niche' || isExcludedNonPopTimur(candidate))) {
+        score -= 360;
+      } else if (seedTimurCluster === 'timur_party_viral' && candTimurCluster === 'timur_ambon_galau') {
+        score -= 55;
+      } else if (seedTimurCluster === 'timur_ambon_galau' && candTimurCluster === 'timur_party_viral') {
+        score -= 35;
+      }
+      if (candFlags.dimensions.viral_momentum === 'catalog_standard') {
+        score -= 120;
+      }
+    }
   }
 
   if (candFlags.dimensions.popularity_tier === 'global_mega_hit') {
@@ -2238,10 +2330,16 @@ export function getClassMatchedSeedQueries(
           'Mode Pesawat Dandy Barakati',
           'Ngapain Repot Toton Caribo',
           'Orang Baru Lebe Gacor Ecko Show',
+          'Garam dan Madu Tenxi',
           'Karna Su Sayang Near',
           'Jang Ganggu Shine Of Black',
-          'Bale Pulang Toton Caribo',
-          'Kaka Main Salah Putry Pasanea'
+          'Bale Pulang Justy Aldrin',
+          'Kaka Main Salah Putry Pasanea',
+          'Ora Urus Toton Caribo',
+          'Taguling Guling Silet Open Up',
+          'Ubur Ubur Ikan Lele Juan Reza',
+          'Cuma Saya M.A.C',
+          'Ambon Manise Toton Caribo'
         ];
     const filteredHits = timurHitQueries.filter(
       (q) =>
@@ -2361,11 +2459,12 @@ export function selectCohesiveCandidatePool(
     if (seedLang === 'id' && hasPureEnglishTitleWithoutIndoSignal(cand.title)) {
       return false;
     }
-    // For Eastern Indonesian hits, exclude unofficial remakes/DJ mixes/Koplo covers when seed is an original track
+    // For Eastern Indonesian hits, exclude unofficial remakes/DJ mixes/Koplo covers & non-Pop-Timur subgenres
     if (
       seedTier.classId === 'indo_timur_hits' &&
       !seedIsRemixOrCover &&
-      (NON_ORIGINAL_REMIX_COVER_RE.test(cand.title) || KOPLO_CROSSOVER_ARTIST_RE.test(cand.artist))
+      !isExcludedNonPopTimur(seedTrack) &&
+      isExcludedNonPopTimur(cand)
     ) {
       return false;
     }
@@ -2379,6 +2478,23 @@ export function selectCohesiveCandidatePool(
     if (seedLang === 'en') return cl === 'en' || ct.classId === seedTier.classId;
     return true;
   });
+
+  if (seedTier.classId === 'indo_timur_hits') {
+    const seedSubcluster = getTimurSubcluster(seedTrack);
+    if (seedSubcluster === 'timur_party_viral' || seedSubcluster === 'timur_ambon_galau') {
+      const qualifiedHits = exactClassAndLang.filter((cand) => isQualifiedPopTimurHit(cand));
+      const sameSubclusterHits = qualifiedHits.filter((cand) => getTimurSubcluster(cand) === seedSubcluster);
+      if (sameSubclusterHits.length >= 10) {
+        return sameSubclusterHits;
+      }
+      if (qualifiedHits.length >= 1) {
+        return [
+          ...sameSubclusterHits,
+          ...qualifiedHits.filter((c) => !sameSubclusterHits.some((s) => s.id === c.id))
+        ];
+      }
+    }
+  }
 
   if (exactClassAndLang.length >= (seedTier.classId === 'indo_timur_hits' ? 1 : minSameLangClass)) {
     return exactClassAndLang;

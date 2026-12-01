@@ -716,21 +716,6 @@ export const COHESIVE_SEED_TRACKS: Track[] = [
     artistSolanaAddress: ZERO_SOL_ADDRESS
   },
   {
-    id: 'it-6765693184',
-    title: 'Sa Stop Mabok',
-    artist: 'Lampu1Comedy & NEW Gvme',
-    album: 'Sa Stop Mabok - Single',
-    duration: 344,
-    coverUrl:
-      'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/3d/e1/433de15c-34b6-f52a-e77f-2aa9dd1a80de/859746981230_cover.jpg/600x600bb.jpg',
-    genre: 'Indo Timur',
-    bpm: 118,
-    releaseYear: 2021,
-    popularityRank: 805000,
-    lyrics: [],
-    artistSolanaAddress: ZERO_SOL_ADDRESS
-  },
-  {
     id: 'it-1694335777',
     title: 'Tamang Pung Kisah',
     artist: 'Fresly Nikijuluw',
@@ -1067,7 +1052,7 @@ export const CURATED_EDITORIAL_ALBUM_DEFS: CuratedAlbumDefinition[] = [
       artist: 'Silet Open Up, Juan Reza, Dandy Barakati & Toton Caribo',
       coverUrl:
         'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/81/e2/51/81e25101-b6c1-ec65-843b-06469cf2e01e/321336.jpg/600x600bb.jpg',
-      nbTracks: 30,
+      nbTracks: 29,
       releaseDate: '2026-01-01',
       genre: 'Indo Timur',
       recordType: 'album'
@@ -1094,7 +1079,6 @@ export const CURATED_EDITORIAL_ALBUM_DEFS: CuratedAlbumDefinition[] = [
       'it-1512236056',
       'it-1777953714',
       'it-1821439669',
-      'it-6765693184',
       'it-1694335777',
       'it-1870009520',
       'it-1799650044',
@@ -1154,7 +1138,7 @@ export const CURATED_DAILY_PLAYLIST_DEFS: CuratedPlaylistDefinition[] = [
       creator: 'Sonacast Editorial',
       coverUrl:
         'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/81/e2/51/81e25101-b6c1-ec65-843b-06469cf2e01e/321336.jpg/600x600bb.jpg',
-      nbTracks: 30,
+      nbTracks: 29,
       description: 'Tabola Bale, Mode Pesawat, Pica Pica, Stecu Stecu, Ngapain Repot, Tamang Pung Kisah & Bale Pulang'
     },
     trackIds: [
@@ -1179,7 +1163,6 @@ export const CURATED_DAILY_PLAYLIST_DEFS: CuratedPlaylistDefinition[] = [
       'it-1512236056',
       'it-1777953714',
       'it-1821439669',
-      'it-6765693184',
       'it-1694335777',
       'it-1870009520',
       'it-1799650044',
