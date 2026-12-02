@@ -246,25 +246,39 @@ function notifyCrossTabSync(listenerId: string): void {
 }
 
 export function subscribeCrossTabLibrarySync(onUpdate: (listenerId: string) => void): () => void {
-  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+  if (typeof window === 'undefined') {
     return () => {};
   }
-  try {
-    const ch = new BroadcastChannel(SYNC_BROADCAST_CHANNEL);
-    const handler = (ev: MessageEvent<{ listenerId?: string }>) => {
-      const targetId = ev?.data?.listenerId;
-      if (targetId && typeof targetId === 'string') {
-        onUpdate(targetId);
-      }
-    };
-    ch.addEventListener('message', handler);
-    return () => {
-      ch.removeEventListener('message', handler);
+  let ch: BroadcastChannel | null = null;
+  const messageHandler = (ev: MessageEvent<{ listenerId?: string }>) => {
+    const targetId = ev?.data?.listenerId;
+    if (targetId && typeof targetId === 'string') {
+      onUpdate(targetId);
+    }
+  };
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      ch = new BroadcastChannel(SYNC_BROADCAST_CHANNEL);
+      ch.addEventListener('message', messageHandler);
+    } catch {
+      ch = null;
+    }
+  }
+  const storageHandler = (ev: StorageEvent) => {
+    if (!ev.key || !ev.key.startsWith(LIB_CACHE_PREFIX)) return;
+    const targetId = ev.key.slice(LIB_CACHE_PREFIX.length);
+    if (targetId) {
+      onUpdate(targetId);
+    }
+  };
+  window.addEventListener('storage', storageHandler);
+  return () => {
+    window.removeEventListener('storage', storageHandler);
+    if (ch) {
+      ch.removeEventListener('message', messageHandler);
       ch.close();
-    };
-  } catch {
-    return () => {};
-  }
+    }
+  };
 }
 
 function readCachedLibrary(listenerId: string): CachedLibraryEntry | null {
@@ -732,12 +746,13 @@ export async function fetchNeonLibrary(
     return cached?.snapshot || buildEmptySnapshot(cleanId, getOrCreateListenerIdentity().displayName);
   }
 
+  const now = Date.now();
   if (
     !forceRefresh &&
     !opts?.checkRev &&
     cached &&
-    cached.remoteSyncedAt > 0 &&
-    Date.now() - cached.remoteSyncedAt < LIB_CACHE_TTL_MS
+    ((cached.remoteSyncedAt > 0 && now - cached.remoteSyncedAt < LIB_CACHE_TTL_MS) ||
+      (cached.cachedAt > 0 && now - cached.cachedAt < 10_000))
   ) {
     return cached.snapshot;
   }

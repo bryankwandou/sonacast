@@ -878,7 +878,7 @@ export default function App() {
       if (!authUserRef.current && !hasCloudSessionHint()) return;
       if (pendingCloudMutationsRef.current > 0) return;
       const now = Date.now();
-      const cooldownMs = checkRev ? 4_000 : 30_000;
+      const cooldownMs = 30_000;
       if (!forcePull && now - lastCloudCheckAtRef.current < cooldownMs) return;
       lastCloudCheckAtRef.current = now;
       const targetId = authUserRef.current?.listenerId || getOrCreateListenerIdentity().listenerId;
@@ -887,19 +887,11 @@ export default function App() {
     [hydrateListenerData]
   );
 
-  // Also check Neon rev when user opens or actively views Favorites & Albums so laptop & APK stay synced
+  // Event-driven Neon rev check when user enters Favorites & Albums (30s cooldown, zero background polling)
   useEffect(() => {
     if (currentTab !== 'favorites') return;
     if (!authUserRef.current && !hasCloudSessionHint()) return;
     void syncCloudIfStale(false, true);
-    const id = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        void syncCloudIfStale(false, true);
-      }
-    }, 6_000);
-    return () => {
-      window.clearInterval(id);
-    };
   }, [currentTab, authUser, syncCloudIfStale]);
 
   // Hydrate Neon Auth session, Postgres library, blends, and share deep-links (?blend= / ?album=)
