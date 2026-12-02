@@ -114,7 +114,7 @@ function matchesAlbumCategory(alb: CatalogAlbum, cat: AlbumCategoryFilter): bool
   return true;
 }
 
-export const DiscoverView: React.FC<DiscoverViewProps> = ({
+export const DiscoverView: React.FC<DiscoverViewProps> = React.memo(({
   tracks,
   currentTrack,
   isPlaying,
@@ -158,6 +158,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   const [chartRegion, setChartRegion] = useState<'global' | 'indonesia'>('global');
   const [albumCategory, setAlbumCategory] = useState<AlbumCategoryFilter>('all');
   const [showAllAlbums, setShowAllAlbums] = useState(false);
+  const [showAllMasters, setShowAllMasters] = useState(false);
+  const [showAllCharts, setShowAllCharts] = useState(false);
   const [savingAlbumId, setSavingAlbumId] = useState<string | null>(null);
   const [selectedAlbum, setSelectedAlbum] = useState<CatalogAlbum | null>(null);
   const [selectedAlbumTracks, setSelectedAlbumTracks] = useState<Track[]>([]);
@@ -594,6 +596,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   <img
                     src={sc.coverUrl}
                     alt={sc.title}
+                    loading="lazy"
+                    decoding="async"
                     onError={(e) => applyCoverFallback(e, sc.title, sc.fallbackArtist)}
                     className="w-13 h-13 sm:w-14 sm:h-14 object-cover shrink-0 bg-[var(--bg-elevated)]"
                   />
@@ -657,6 +661,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                             src={item.coverUrl || DEFAULT_COVER_DATA_URI}
                             alt={item.title}
                             loading="lazy"
+                            decoding="async"
                             onError={(e) => applyCoverFallback(e, item.title, item.artist)}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
@@ -745,6 +750,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         src={art.coverUrl}
                         alt={art.name}
                         loading="lazy"
+                        decoding="async"
                         onError={(e) => applyCoverFallback(e, art.name, art.name)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
@@ -916,6 +922,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         <img
                           src={track.coverUrl}
                           alt={track.title}
+                          loading="lazy"
+                          decoding="async"
                           onError={applyCoverFallback}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -941,7 +949,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
           {/* Made For You · Recommendation Mixes */}
           {recommendedMixes.length > 0 && (
-            <section data-testid="made-for-you-section" className="space-y-3">
+            <section data-testid="made-for-you-section" className="sc-cv-section space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles size={16} className="text-[var(--accent-text)]" />
@@ -974,6 +982,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           <img
                             src={coverTrack?.coverUrl || DEFAULT_COVER_DATA_URI}
                             alt={mix.title}
+                            loading="lazy"
+                            decoding="async"
                             onError={(e) =>
                               applyCoverFallback(e, mix.title, coverTrack?.artist || 'Sonacast')
                             }
@@ -1064,7 +1074,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           )}
 
           {/* Popular Studio Albums (Spotify-style Clean Shelf + Tracklist Drawer) */}
-          <section data-testid="featured-albums-section" className="space-y-3">
+          <section data-testid="featured-albums-section" className="sc-cv-section space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Disc3 size={16} className="text-[var(--accent-text)]" />
@@ -1152,6 +1162,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           src={alb.coverUrl}
                           alt={alb.title}
                           loading="lazy"
+                          decoding="async"
                           onError={(e) => applyCoverFallback(e, alb.title, alb.artist)}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -1338,7 +1349,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
           {/* Top Daily Playlists (Live Editorial & Mood Collections) */}
           {popularCharts.playlists.length > 0 && (
-            <section data-testid="daily-top-playlists-section" className="space-y-3">
+            <section data-testid="daily-top-playlists-section" className="sc-cv-section space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ListMusic size={16} className="text-[var(--accent-text)]" />
@@ -1375,6 +1386,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           <img
                             src={pl.coverUrl || DEFAULT_COVER_DATA_URI}
                             alt={pl.title}
+                            loading="lazy"
+                            decoding="async"
                             onError={(e) => applyCoverFallback(e, pl.title, pl.creator)}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
@@ -1430,31 +1443,53 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           )}
 
           {/* Featured Studio Masters */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <section className="sc-cv-section space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
                 {t.featuredMastersHeading}
               </h3>
-              {onPlayTrackList && filteredMasters.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onPlayTrackList(filteredMasters, false, {
-                      id: 'featured-masters',
-                      type: 'library',
-                      title: t.featuredMastersHeading,
-                      ordered: true
-                    })
-                  }
-                  className="text-xs font-bold text-[var(--accent-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Play size={11} className="fill-current" />
-                  <span>{t.playOrdered}</span>
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {onPlayTrackList && filteredMasters.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPlayTrackList(filteredMasters, false, {
+                        id: 'featured-masters',
+                        type: 'library',
+                        title: t.featuredMastersHeading,
+                        ordered: true
+                      })
+                    }
+                    className="text-xs font-bold text-[var(--accent-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play size={11} className="fill-current" />
+                    <span>{t.playOrdered}</span>
+                  </button>
+                )}
+                {filteredMasters.length > 8 && (
+                  <button
+                    type="button"
+                    data-testid="toggle-all-masters-btn"
+                    onClick={() => setShowAllMasters((v) => !v)}
+                    className="min-h-[28px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-medium)] text-[11px] font-bold text-[var(--accent-text)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    {showAllMasters ? (
+                      <>
+                        <span>Show less</span>
+                        <ChevronUp size={12} />
+                      </>
+                    ) : (
+                      <>
+                        <span>Show all ({filteredMasters.length})</span>
+                        <ChevronDown size={12} />
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-              {filteredMasters.map((track, idx) => (
+              {(showAllMasters ? filteredMasters : filteredMasters.slice(0, 8)).map((track, idx) => (
                 <TrackCard
                   key={track.id}
                   track={track}
@@ -1496,13 +1531,21 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </section>
 
           {/* Live Charts */}
-          <section className="space-y-3">
+          <section className="sc-cv-section space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <TrendingUp size={16} className="text-[var(--accent-text)]" />
                 <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
                   {t.chartsHeading}
                 </h3>
+                {popularCharts.dayKey && (
+                  <span
+                    data-testid="daily-charts-freshness"
+                    className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                  >
+                    Daily 00:00 &middot; {popularCharts.dayKey}
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {onPlayTrackList && activeCharts.length > 0 && (
@@ -1521,6 +1564,26 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   >
                     <Play size={10} className="fill-current" />
                     <span>{t.playOrdered}</span>
+                  </button>
+                )}
+                {activeCharts.length > 10 && (
+                  <button
+                    type="button"
+                    data-testid="toggle-all-charts-btn"
+                    onClick={() => setShowAllCharts((v) => !v)}
+                    className="min-h-[28px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-medium)] text-[11px] font-bold text-[var(--accent-text)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    {showAllCharts ? (
+                      <>
+                        <span>Show less</span>
+                        <ChevronUp size={12} />
+                      </>
+                    ) : (
+                      <>
+                        <span>Show all ({activeCharts.length})</span>
+                        <ChevronDown size={12} />
+                      </>
+                    )}
                   </button>
                 )}
               <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--bg-tint)]">
@@ -1556,7 +1619,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-                {activeCharts.map((track, idx) => (
+                {(showAllCharts ? activeCharts : activeCharts.slice(0, 10)).map((track, idx) => (
                   <TrackCard
                     key={`${chartRegion}-${track.id}`}
                     track={track}
@@ -1602,4 +1665,4 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       )}
     </div>
   );
-};
+});

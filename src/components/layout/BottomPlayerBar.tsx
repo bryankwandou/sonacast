@@ -33,6 +33,7 @@ import {
   VolumeX
 } from 'lucide-react';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 import {
   sharedAudioEngine,
   type LoudnessTarget,
@@ -53,7 +54,7 @@ interface BottomPlayerBarProps {
   onTogglePlay: () => void;
   onNext: () => void;
   onPrev: () => void;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
   onSeek: (time: number) => void;
   volume: number;
@@ -101,7 +102,194 @@ interface BottomPlayerBarProps {
   onShareTrack?: () => void;
 }
 
-export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
+function formatClockTime(secs: number): string {
+  const safe = Math.max(0, Math.floor(secs || 0));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+function resolveRatioFromPointer(clientX: number, rect: DOMRect): number {
+  return rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
+}
+
+const MobileTopScrubber: React.FC<{
+  currentTimeProp?: number;
+  duration: number;
+  onSeek: (time: number) => void;
+}> = React.memo(({ currentTimeProp, duration, onSeek }) => {
+  const liveTime = usePlaybackTime({ cadence: 'second', enabled: currentTimeProp === undefined });
+  const currentTime = currentTimeProp ?? liveTime;
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubPct, setScrubPct] = useState<number | null>(null);
+
+  const rawProgress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const progress = isScrubbing && scrubPct !== null ? scrubPct : rawProgress;
+  const rawDisplayedTime =
+    isScrubbing && scrubPct !== null && duration > 0 ? (scrubPct / 100) * duration : currentTime;
+  const displayedTime = duration > 0 ? Math.min(rawDisplayedTime, duration) : rawDisplayedTime;
+
+  const handleSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
+    setIsScrubbing(true);
+    setScrubPct(ratio * 100);
+    onSeek(ratio * duration);
+  };
+
+  const handleSeekPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isScrubbing || duration <= 0) return;
+    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
+    setScrubPct(ratio * 100);
+    onSeek(ratio * duration);
+  };
+
+  const handleSeekPointerEnd = () => {
+    if (!isScrubbing) return;
+    setIsScrubbing(false);
+    setScrubPct(null);
+  };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Seek audio position"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(1, Math.round(duration))}
+      aria-valuenow={Math.round(displayedTime)}
+      onPointerDown={handleSeekPointerDown}
+      onPointerMove={handleSeekPointerMove}
+      onPointerUp={handleSeekPointerEnd}
+      onPointerCancel={handleSeekPointerEnd}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') onSeek(Math.min(duration, currentTime + 5));
+        if (e.key === 'ArrowLeft') onSeek(Math.max(0, currentTime - 5));
+      }}
+      className="md:hidden absolute -top-1 left-0 right-0 h-2 cursor-pointer group flex items-center touch-none"
+    >
+      <div className="w-full h-1 group-hover:h-1.5 bg-[var(--border-subtle)] transition-all overflow-hidden">
+        <div
+          className="h-full bg-[var(--accent-emerald)] transition-all"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  );
+});
+
+const DesktopSeekScrubber: React.FC<{
+  currentTimeProp?: number;
+  duration: number;
+  isLiveRadio: boolean;
+  onSeek: (time: number) => void;
+}> = React.memo(({ currentTimeProp, duration, isLiveRadio, onSeek }) => {
+  const liveTime = usePlaybackTime({ cadence: 'second', enabled: currentTimeProp === undefined });
+  const currentTime = currentTimeProp ?? liveTime;
+  const [hoverPct, setHoverPct] = useState<number | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubPct, setScrubPct] = useState<number | null>(null);
+
+  const rawProgress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const progress = isScrubbing && scrubPct !== null ? scrubPct : rawProgress;
+  const rawDisplayedTime =
+    isScrubbing && scrubPct !== null && duration > 0 ? (scrubPct / 100) * duration : currentTime;
+  const displayedTime = duration > 0 ? Math.min(rawDisplayedTime, duration) : rawDisplayedTime;
+
+  const handleSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
+    setIsScrubbing(true);
+    setScrubPct(ratio * 100);
+    setHoverPct(ratio * 100);
+    onSeek(ratio * duration);
+  };
+
+  const handleSeekPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
+    setHoverPct(ratio * 100);
+    if (isScrubbing && duration > 0) {
+      setScrubPct(ratio * 100);
+      onSeek(ratio * duration);
+    }
+  };
+
+  const handleSeekPointerEnd = () => {
+    if (!isScrubbing) return;
+    setIsScrubbing(false);
+    setScrubPct(null);
+  };
+
+  return (
+    <div className="hidden md:flex items-center gap-2 w-full">
+      {duration <= 0 && isLiveRadio ? (
+        <span className="inline-flex items-center justify-end gap-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-rose-400 w-9 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+          LIVE
+        </span>
+      ) : (
+        <span className="text-[11px] font-mono tabular-nums text-[var(--text-dim)] w-9 text-right shrink-0">
+          {formatClockTime(displayedTime)}
+        </span>
+      )}
+
+      <div
+        role="slider"
+        tabIndex={0}
+        data-testid="player-seek-bar"
+        aria-label="Seek audio position"
+        aria-valuemin={0}
+        aria-valuemax={Math.max(1, Math.round(duration))}
+        aria-valuenow={Math.round(displayedTime)}
+        onPointerDown={handleSeekPointerDown}
+        onPointerMove={handleSeekPointerMove}
+        onPointerUp={handleSeekPointerEnd}
+        onPointerCancel={handleSeekPointerEnd}
+        onPointerLeave={() => {
+          if (!isScrubbing) setHoverPct(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') onSeek(Math.min(duration, currentTime + 5));
+          if (e.key === 'ArrowLeft') onSeek(Math.max(0, currentTime - 5));
+        }}
+        className="group/scrub relative flex-1 h-4 flex items-center cursor-pointer touch-none"
+      >
+        <div className="relative w-full h-1 group-hover/scrub:h-1.5 rounded-full bg-[var(--bg-tint-hover)] transition-all">
+          <div
+            className={`h-full rounded-full transition-colors ${
+              isScrubbing
+                ? 'bg-[var(--accent-emerald)]'
+                : 'bg-[var(--text-primary)] group-hover/scrub:bg-[var(--accent-emerald)]'
+            }`}
+            style={{ width: `${progress}%` }}
+          />
+          <span
+            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[var(--text-primary)] shadow-md ring-2 ring-[var(--bg-app)] transition-opacity ${
+              isScrubbing ? 'opacity-100 scale-110' : 'opacity-0 group-hover/scrub:opacity-100'
+            }`}
+            style={{ left: `${progress}%` }}
+          />
+        </div>
+        {hoverPct !== null && duration > 0 && (
+          <div
+            className="pointer-events-none absolute -top-6 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-[10px] font-mono tabular-nums font-bold shadow-lg"
+            style={{ left: `${hoverPct}%` }}
+          >
+            {formatClockTime((hoverPct / 100) * duration)}
+          </div>
+        )}
+      </div>
+
+      <span className="text-[11px] font-mono tabular-nums text-[var(--text-dim)] w-9 text-left shrink-0">
+        {duration <= 0 && isLiveRadio ? '24/7' : formatClockTime(duration)}
+      </span>
+    </div>
+  );
+});
+
+export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = React.memo(({
   currentTrack,
   isPlaying,
   isResolvingStream,
@@ -157,9 +345,6 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
   onShareTrack
 }) => {
   const { t } = useAppPreferences();
-  const [hoverPct, setHoverPct] = useState<number | null>(null);
-  const [isScrubbing, setIsScrubbing] = useState(false);
-  const [scrubPct, setScrubPct] = useState<number | null>(null);
   const [isDraggingVol, setIsDraggingVol] = useState(false);
   const [isDspMenuOpen, setIsDspMenuOpen] = useState(false);
   const [loudnessTelemetry, setLoudnessTelemetry] = useState<LoudnessTelemetry>(() =>
@@ -193,47 +378,6 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
     };
   }, [isDspMenuOpen]);
 
-  const formatTime = (secs: number) => {
-    const safe = Math.max(0, Math.floor(secs || 0));
-    const mins = Math.floor(safe / 60);
-    const rem = safe % 60;
-    return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
-  };
-
-  const rawProgress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-  const progress = isScrubbing && scrubPct !== null ? scrubPct : rawProgress;
-  const rawDisplayedTime =
-    isScrubbing && scrubPct !== null && duration > 0 ? (scrubPct / 100) * duration : currentTime;
-  const displayedTime = duration > 0 ? Math.min(rawDisplayedTime, duration) : rawDisplayedTime;
-
-  const resolveRatioFromPointer = (clientX: number, rect: DOMRect) =>
-    rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
-
-  const handleSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
-    setIsScrubbing(true);
-    setScrubPct(ratio * 100);
-    setHoverPct(ratio * 100);
-    onSeek(ratio * duration);
-  };
-
-  const handleSeekPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
-    setHoverPct(ratio * 100);
-    if (isScrubbing && duration > 0) {
-      setScrubPct(ratio * 100);
-      onSeek(ratio * duration);
-    }
-  };
-
-  const handleSeekPointerEnd = () => {
-    if (!isScrubbing) return;
-    setIsScrubbing(false);
-    setScrubPct(null);
-  };
-
   const handleVolumePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     const ratio = resolveRatioFromPointer(e.clientX, e.currentTarget.getBoundingClientRect());
@@ -261,34 +405,12 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
         paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))'
       }}
     >
-      {/* Mobile-Only Top Edge Progress Scrubber (desktop renders Spotify scrubber inside Center Zone) */}
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label="Seek audio position"
-        aria-valuemin={0}
-        aria-valuemax={Math.max(1, Math.round(duration))}
-        aria-valuenow={Math.round(displayedTime)}
-        onPointerDown={handleSeekPointerDown}
-        onPointerMove={handleSeekPointerMove}
-        onPointerUp={handleSeekPointerEnd}
-        onPointerCancel={handleSeekPointerEnd}
-        onPointerLeave={() => {
-          if (!isScrubbing) setHoverPct(null);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') onSeek(Math.min(duration, currentTime + 5));
-          if (e.key === 'ArrowLeft') onSeek(Math.max(0, currentTime - 5));
-        }}
-        className="md:hidden absolute -top-1 left-0 right-0 h-2 cursor-pointer group flex items-center touch-none"
-      >
-        <div className="w-full h-1 group-hover:h-1.5 bg-[var(--border-subtle)] transition-all overflow-hidden">
-          <div
-            className="h-full bg-[var(--accent-emerald)] transition-all"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
+      {/* Mobile-Only Top Edge Progress Scrubber */}
+      <MobileTopScrubber
+        currentTimeProp={currentTime}
+        duration={duration}
+        onSeek={onSeek}
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(180px,28fr)_minmax(290px,44fr)_minmax(180px,28fr)] items-center gap-2 sm:gap-3 max-w-full">
         {/* Left: Cover Art, Clickable Title/Artist & Core Like / Add Actions */}
@@ -542,69 +664,12 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
           </div>
 
           {/* Desktop Spotify Seek Scrubber Row: currentTime [====*------] duration */}
-          <div className="hidden md:flex items-center gap-2 w-full">
-            {duration <= 0 && currentTrack?.sourceTag === 'live-radio' ? (
-              <span className="inline-flex items-center justify-end gap-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-rose-400 w-9 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                LIVE
-              </span>
-            ) : (
-              <span className="text-[11px] font-mono tabular-nums text-[var(--text-dim)] w-9 text-right shrink-0">
-                {formatTime(displayedTime)}
-              </span>
-            )}
-
-            <div
-              role="slider"
-              tabIndex={0}
-              data-testid="player-seek-bar"
-              aria-label="Seek audio position"
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, Math.round(duration))}
-              aria-valuenow={Math.round(displayedTime)}
-              onPointerDown={handleSeekPointerDown}
-              onPointerMove={handleSeekPointerMove}
-              onPointerUp={handleSeekPointerEnd}
-              onPointerCancel={handleSeekPointerEnd}
-              onPointerLeave={() => {
-                if (!isScrubbing) setHoverPct(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight') onSeek(Math.min(duration, currentTime + 5));
-                if (e.key === 'ArrowLeft') onSeek(Math.max(0, currentTime - 5));
-              }}
-              className="group/scrub relative flex-1 h-4 flex items-center cursor-pointer touch-none"
-            >
-              <div className="relative w-full h-1 group-hover/scrub:h-1.5 rounded-full bg-[var(--bg-tint-hover)] transition-all">
-                <div
-                  className={`h-full rounded-full transition-colors ${
-                    isScrubbing
-                      ? 'bg-[var(--accent-emerald)]'
-                      : 'bg-[var(--text-primary)] group-hover/scrub:bg-[var(--accent-emerald)]'
-                  }`}
-                  style={{ width: `${progress}%` }}
-                />
-                <span
-                  className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[var(--text-primary)] shadow-md ring-2 ring-[var(--bg-app)] transition-opacity ${
-                    isScrubbing ? 'opacity-100 scale-110' : 'opacity-0 group-hover/scrub:opacity-100'
-                  }`}
-                  style={{ left: `${progress}%` }}
-                />
-              </div>
-              {hoverPct !== null && duration > 0 && (
-                <div
-                  className="pointer-events-none absolute -top-6 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--ink-solid)] text-[var(--ink-solid-fg)] text-[10px] font-mono tabular-nums font-bold shadow-lg"
-                  style={{ left: `${hoverPct}%` }}
-                >
-                  {formatTime((hoverPct / 100) * duration)}
-                </div>
-              )}
-            </div>
-
-            <span className="text-[11px] font-mono tabular-nums text-[var(--text-dim)] w-9 text-left shrink-0">
-              {duration <= 0 && currentTrack?.sourceTag === 'live-radio' ? '24/7' : formatTime(duration)}
-            </span>
-          </div>
+          <DesktopSeekScrubber
+            currentTimeProp={currentTime}
+            duration={duration}
+            isLiveRadio={currentTrack?.sourceTag === 'live-radio'}
+            onSeek={onSeek}
+          />
         </div>
 
         {/* Right (Desktop md+): Clean Spotify Cluster (Lyrics, Video, Sound & Tools, Queue, Volume, Expand) */}
@@ -1136,4 +1201,4 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
       </div>
     </footer>
   );
-};
+});

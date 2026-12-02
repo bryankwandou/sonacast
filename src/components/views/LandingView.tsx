@@ -17,12 +17,13 @@ import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { applyCoverFallback, DEFAULT_COVER_DATA_URI } from '../../utils/coverFallback';
 import { ThemeLanguageControls } from '../layout/ThemeLanguageControls';
 import { computeTrackMusicFlags } from '../../services/recommendationEngine';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface LandingViewProps {
   tracks: Track[];
   currentTrack: Track;
   isPlaying: boolean;
-  currentTime: number;
+  currentTime?: number;
   resolvingTrackId: string | null;
   onSelectTrack: (track: Track) => void;
   onTogglePlay: () => void;
@@ -57,7 +58,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   tracks,
   currentTrack,
   isPlaying,
-  currentTime,
+  currentTime: currentTimeProp,
   resolvingTrackId,
   onSelectTrack,
   onTogglePlay,
@@ -74,6 +75,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
   lyricsOffset = 0
 }) => {
   const { t } = useAppPreferences();
+  const liveTime = usePlaybackTime({ cadence: 'lyrics', enabled: currentTimeProp === undefined });
+  const currentTime = currentTimeProp ?? liveTime;
   const [heroSearchQuery, setHeroSearchQuery] = useState('');
 
   const curatedPool = useMemo(() => {

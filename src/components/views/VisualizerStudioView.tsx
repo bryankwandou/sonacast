@@ -6,7 +6,7 @@ import { Sparkles } from 'lucide-react';
 
 interface VisualizerStudioViewProps {
   currentTrack: Track;
-  currentTime: number;
+  currentTime?: number;
   lowCpuMode?: boolean;
   isPlaying?: boolean;
   onCustomAudioLoaded?: (title: string, artist: string, audioUrl: string) => void;

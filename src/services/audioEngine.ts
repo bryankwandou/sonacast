@@ -49,10 +49,10 @@ const EQ_GAIN_PRESETS: Record<EqPreset, [number, number, number]> = {
 /** Psychoacoustic Same-Loudness EQ makeup offset (dB) so changing EQ changes tone without jumping volume. */
 const EQ_MAKEUP_GAIN_DB: Record<EqPreset, number> = {
   flat: 0,
-  bass: -2.6,
-  vocal: -0.8,
-  club: -3.5,
-  acoustic: -2.4
+  bass: -1.5,
+  vocal: -0.4,
+  club: -2.0,
+  acoustic: -1.2
 };
 
 function dbToLinear(db: number): number {
@@ -130,7 +130,7 @@ export class AudioEngine {
 
   private eqPreset: EqPreset = 'flat';
   private playbackRate = 1;
-  private crossfadeSeconds = 2;
+  private crossfadeSeconds = 0;
   private normalizationEnabled = true;
   private loudnessTarget: LoudnessTarget = 'balanced';
   private audioDataSaverEnabled = true;
@@ -176,6 +176,8 @@ export class AudioEngine {
   private ytQualityAppliedGen = -1;
   private ytResumeCheckTimer: number | null = null;
   private ytFadeTimer: number | null = null;
+  private ytFadeAppliedGen = -1;
+  private html5FadePendingGen = -1;
   private wakeRecoverTimer: number | null = null;
   private candidateIds: string[] = [];
   private candidateIndex = 0;
@@ -244,6 +246,8 @@ export class AudioEngine {
     if (typeof window !== 'undefined') {
       (window as unknown as Record<string, unknown>).__getSonacastAudioTelemetry = () =>
         this.getLoudnessTelemetry();
+      (window as unknown as Record<string, unknown>).__getSonacastDspDebug = () =>
+        this.getDspDebug();
     }
     if (typeof document !== 'undefined') {
       this.isDocumentHidden = document.visibilityState === 'hidden';
@@ -704,9 +708,9 @@ export class AudioEngine {
 
       // Gentle dynamic glue compressor
       this.compressorNode = this.ctx.createDynamicsCompressor();
-      this.compressorNode.threshold.value = -18;
-      this.compressorNode.knee.value = 14;
-      this.compressorNode.ratio.value = 3.0;
+      this.compressorNode.threshold.value = -14;
+      this.compressorNode.knee.value = 18;
+      this.compressorNode.ratio.value = 2.2;
       this.compressorNode.attack.value = 0.008;
       this.compressorNode.release.value = 0.22;
 
@@ -868,6 +872,13 @@ export class AudioEngine {
       this.ctx.addEventListener('statechange', () => {
         if (!this.ctx || this.usingPassthroughStream) return;
         const st = this.ctx.state as string;
+        if (st === 'running') {
+          this.applyDspSettings();
+          if (this.activeBackend === 'html5' && this.isPlaying) {
+            this.ensureHtml5OutputGainHealthy();
+          }
+          return;
+        }
         if (this.activeBackend === 'html5' && (st === 'suspended' || st === 'interrupted')) {
           if (this.isPlaying && this.wasPlayingBeforeSleep && performance.now() - this.lastPauseCalledAt > 1200) {
             this.ctx.resume().catch(() => { });
@@ -909,7 +920,16 @@ export class AudioEngine {
         this.html5PlayPending = false;
         this.startTransitionKeepalive(0);
         if (this.ctx && this.ctx.state !== 'running') {
-          this.ctx.resume().catch(() => { });
+          this.ctx
+            .resume()
+            .then(() => {
+              this.applyDspSettings();
+              this.ensureHtml5OutputGainHealthy();
+            })
+            .catch(() => { });
+        } else {
+          this.applyDspSettings();
+          this.ensureHtml5OutputGainHealthy();
         }
         if (!this.isPlaying) {
           this.isPlaying = true;
@@ -1254,10 +1274,18 @@ export class AudioEngine {
     return false;
   }
 
-  private clearYouTubeFade() {
+  private clearYouTubeFade(restoreTarget = false) {
     if (this.ytFadeTimer !== null) {
       clearInterval(this.ytFadeTimer);
       this.ytFadeTimer = null;
+    }
+    if (restoreTarget && this.ytPlayer && this.ytReady && this.activeBackend === 'youtube') {
+      try {
+        this.ytPlayer.unMute?.();
+        this.ytPlayer.setVolume(this.getCalibratedYouTubeVolume());
+      } catch {
+        // Ignore player volume sync errors
+      }
     }
   }
 
@@ -1309,44 +1337,47 @@ export class AudioEngine {
   }
 
   private applyYouTubeFadeIn(gen: number) {
-    this.clearYouTubeFade();
+    this.clearYouTubeFade(false);
     const targetVol = this.getCalibratedYouTubeVolume();
     if (!this.ytPlayer || !this.ytReady) return;
-    // Never ramp volume with window.setInterval while tab is hidden (Chrome throttles intervals up to 60s)
-    if (this.isDocumentHidden || this.crossfadeSeconds <= 0 || targetVol <= 5) {
+    // Never ramp volume with window.setInterval while hidden/backgrounded or when crossfade is disabled
+    if (this.isDocumentHidden || this.androidInBackground || this.crossfadeSeconds <= 0 || targetVol <= 5) {
       try {
+        this.ytPlayer.unMute?.();
         this.ytPlayer.setVolume(targetVol);
       } catch {
         // Ignore player volume sync errors
       }
       return;
     }
-    const rampMs = Math.min(3000, this.crossfadeSeconds * 1000);
+    const rampMs = Math.min(1400, Math.max(300, this.crossfadeSeconds * 350));
     const startAt = performance.now();
-    const minVol = Math.max(8, Math.round(targetVol * 0.18));
+    const minVol = Math.min(targetVol, Math.max(45, Math.round(targetVol * 0.58)));
     try {
+      this.ytPlayer.unMute?.();
       this.ytPlayer.setVolume(minVol);
     } catch {
       return;
     }
     this.ytFadeTimer = window.setInterval(() => {
       if (gen !== this.playGeneration || this.activeBackend !== 'youtube' || !this.ytPlayer || !this.ytReady) {
-        this.clearYouTubeFade();
+        this.clearYouTubeFade(false);
         return;
       }
+      const liveTargetVol = this.getCalibratedYouTubeVolume();
       const elapsed = performance.now() - startAt;
       const ratio = Math.min(1, Math.max(0, elapsed / rampMs));
-      const nextVol = Math.round(minVol + (targetVol - minVol) * ratio);
+      const nextVol = ratio >= 1 ? liveTargetVol : Math.round(minVol + (liveTargetVol - minVol) * ratio);
       try {
         this.ytPlayer.setVolume(nextVol);
       } catch {
-        this.clearYouTubeFade();
+        this.clearYouTubeFade(false);
         return;
       }
       if (ratio >= 1) {
-        this.clearYouTubeFade();
+        this.clearYouTubeFade(true);
       }
-    }, 120);
+    }, 90);
   }
 
   private ensureKeepaliveAudioUrl(): string | null {
@@ -2322,10 +2353,16 @@ export class AudioEngine {
           this.ytPendingPrewarmLoad = null;
           if (pending && pending.gen === this.playGeneration && this.activeBackend === 'youtube') {
             this.ytPlayerGen = pending.gen;
+            this.ytFadeAppliedGen = -1;
             this.ytTrackTransitionUntil = performance.now() + (this.isDocumentHidden ? 8000 : 3200);
+            this.clearYouTubeFade(false);
             event.target.unMute?.();
+            try {
+              event.target.setVolume(this.getCalibratedYouTubeVolume());
+            } catch {
+              // Ignore player volume sync errors
+            }
             this.applyYouTubeBandwidthMode(event.target);
-            this.applyYouTubeFadeIn(pending.gen);
             try {
               event.target.setPlaybackRate?.(this.playbackRate);
             } catch {
@@ -2363,9 +2400,15 @@ export class AudioEngine {
             // Pure silent prewarm finished while playing HTML5 or idle
             return;
           }
+          this.ytFadeAppliedGen = -1;
+          this.clearYouTubeFade(false);
           event.target.unMute?.();
+          try {
+            event.target.setVolume(this.getCalibratedYouTubeVolume());
+          } catch {
+            // Ignore player volume sync errors
+          }
           this.applyYouTubeBandwidthMode(event.target);
-          this.applyYouTubeFadeIn(activeGen);
           try {
             event.target.setPlaybackRate?.(this.playbackRate);
           } catch {
@@ -2430,6 +2473,23 @@ export class AudioEngine {
             this.setYtVisualReady(true);
             this.clearYouTubeResumeCheck();
             this.clearYouTubeWatchdog();
+            if (
+              this.ytFadeAppliedGen !== activeGen &&
+              this.crossfadeSeconds > 0 &&
+              !this.isDocumentHidden &&
+              !this.androidInBackground
+            ) {
+              this.ytFadeAppliedGen = activeGen;
+              this.applyYouTubeFadeIn(activeGen);
+            } else if (this.ytFadeTimer === null) {
+              this.ytFadeAppliedGen = activeGen;
+              try {
+                event.target.unMute?.();
+                event.target.setVolume(this.getCalibratedYouTubeVolume());
+              } catch {
+                // Ignore player volume sync errors
+              }
+            }
             this.notifyState();
             this.startYouTubePoll();
             try {
@@ -2532,7 +2592,7 @@ export class AudioEngine {
             }
             this.clearYouTubeWatchdog();
             this.clearYouTubeResumeCheck();
-            this.clearYouTubeFade();
+            this.clearYouTubeFade(true);
             this.stopTransitionKeepalive();
             this.setYtVisualReady(true);
             this.isPlaying = false;
@@ -2565,6 +2625,9 @@ export class AudioEngine {
     }
 
     const gen = ++this.playGeneration;
+    this.ytFadeAppliedGen = -1;
+    this.html5FadePendingGen = -1;
+    this.clearYouTubeFade(false);
     const clampedStart = Math.max(0, Math.floor(startSeconds));
     this.suppressPauseUntilMs = 0;
     this.activeBackend = 'youtube';
@@ -2630,7 +2693,7 @@ export class AudioEngine {
         }
         this.ytPlayerGen = gen;
         this.ytTrackTransitionUntil = performance.now() + (this.isDocumentHidden ? 8000 : 3200);
-        this.applyYouTubeFadeIn(gen);
+        this.clearYouTubeFade(false);
         this.ytPlayer.loadVideoById(
           immediateSeek > 0
             ? {
@@ -2643,6 +2706,11 @@ export class AudioEngine {
               : firstVideoId
         );
         this.ytPlayer.unMute?.();
+        try {
+          this.ytPlayer.setVolume(this.getCalibratedYouTubeVolume());
+        } catch {
+          // Ignore player volume sync errors
+        }
         this.applyYouTubeBandwidthMode(this.ytPlayer);
         this.ytPlayer.setPlaybackRate?.(this.playbackRate);
         this.ytPlayer.playVideo();
@@ -2714,18 +2782,18 @@ export class AudioEngine {
       this.audioElement.volume = this.volume;
       this.audioElement.playbackRate = this.playbackRate;
       this.resetAgcForTrackTransition();
+      this.html5FadePendingGen =
+        this.crossfadeSeconds > 0 && !this.isLiveStream && !this.isDocumentHidden && !this.androidInBackground
+          ? gen
+          : -1;
 
       if (this.gainNode && this.ctx) {
         const now = this.ctx.currentTime;
         this.gainNode.gain.cancelScheduledValues(now);
-        if (this.crossfadeSeconds > 0 && !this.isLiveStream) {
-          const rampSecs = Math.min(4, this.crossfadeSeconds);
-          this.gainNode.gain.setValueAtTime(0.08, now);
-          this.gainNode.gain.linearRampToValueAtTime(1, now + rampSecs);
-        } else {
-          this.gainNode.gain.setValueAtTime(1, now);
-        }
+        this.gainNode.gain.value = 1;
+        this.gainNode.gain.setValueAtTime(1, now);
       }
+      this.applyDspSettings();
 
       const cachedBlobUrl = sameOriginAudio ? this.audioBlobCache.get(sameOriginAudio) : undefined;
       const effectiveAudioSrc = cachedBlobUrl || audioUrl;
@@ -2762,6 +2830,20 @@ export class AudioEngine {
           if (gen !== this.playGeneration) return;
           this.html5PlayPending = false;
           this.isPlaying = true;
+          if (this.ctx && this.ctx.state !== 'running') {
+            this.ctx
+              .resume()
+              .then(() => {
+                if (gen === this.playGeneration) {
+                  this.applyDspSettings();
+                  this.ensureHtml5OutputGainHealthy(false);
+                }
+              })
+              .catch(() => { });
+          } else {
+            this.applyDspSettings();
+            this.ensureHtml5OutputGainHealthy(false);
+          }
           this.notifyState();
         })
         .catch(() => {
@@ -2931,6 +3013,18 @@ export class AudioEngine {
           this.isPlaying = true;
           this.wasPlayingBeforeSleep = true;
           this.syncAgcLoopState();
+          if (this.ctx && this.ctx.state !== 'running') {
+            this.ctx
+              .resume()
+              .then(() => {
+                this.applyDspSettings();
+                this.ensureHtml5OutputGainHealthy(true);
+              })
+              .catch(() => { });
+          } else {
+            this.applyDspSettings();
+            this.ensureHtml5OutputGainHealthy(true);
+          }
           this.notifyState();
         })
         .catch(() => {
@@ -3024,6 +3118,13 @@ export class AudioEngine {
         const curPos = this.ytPlayer.getCurrentTime?.() ?? 0;
         if (savedPos > 2 && (!isFinite(curPos) || Math.abs(curPos - savedPos) > 4)) {
           this.ytPlayer.seekTo(savedPos, true);
+        }
+        this.clearYouTubeFade(false);
+        this.ytPlayer.unMute?.();
+        try {
+          this.ytPlayer.setVolume(this.getCalibratedYouTubeVolume());
+        } catch {
+          // Ignore player volume sync errors
         }
         this.ytPlayer.playVideo();
         this.isPlaying = true;
@@ -3195,15 +3296,50 @@ export class AudioEngine {
     }
   }
 
+  private setAudioParamSafe(param: AudioParam, value: number, timeConstant = 0.02) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    param.cancelScheduledValues(now);
+    if (this.ctx.state !== 'running') {
+      param.value = value;
+      param.setValueAtTime(value, now);
+    } else {
+      param.setTargetAtTime(value, now, timeConstant);
+    }
+  }
+
+  private ensureHtml5OutputGainHealthy(forceImmediate = false) {
+    if (!this.gainNode || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (
+      forceImmediate ||
+      this.html5FadePendingGen !== this.playGeneration ||
+      this.crossfadeSeconds <= 0 ||
+      this.isLiveStream ||
+      this.isDocumentHidden ||
+      this.androidInBackground ||
+      this.ctx.state !== 'running'
+    ) {
+      this.html5FadePendingGen = -1;
+      this.gainNode.gain.cancelScheduledValues(now);
+      this.gainNode.gain.value = 1;
+      this.gainNode.gain.setValueAtTime(1, now);
+      return;
+    }
+    this.html5FadePendingGen = -1;
+    const rampSecs = Math.min(1.0, Math.max(0.2, this.crossfadeSeconds * 0.3));
+    this.gainNode.gain.cancelScheduledValues(now);
+    this.gainNode.gain.setValueAtTime(0.55, now);
+    this.gainNode.gain.linearRampToValueAtTime(1, now + rampSecs);
+  }
+
   private resetAgcForTrackTransition() {
     this.currentAgcGainDb = 0;
     const targetLufs = LOUDNESS_TARGET_LUFS[this.loudnessTarget];
     this.smoothedInputLufs = targetLufs;
     this.smoothedOutputLufs = targetLufs;
-    if (this.agcGainNode && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.agcGainNode.gain.cancelScheduledValues(now);
-      this.agcGainNode.gain.setTargetAtTime(1, now, 0.05);
+    if (this.agcGainNode) {
+      this.setAudioParamSafe(this.agcGainNode.gain, 1, 0.05);
     }
   }
 
@@ -3310,20 +3446,19 @@ export class AudioEngine {
   private applyEqFilters() {
     if (!this.ctx || !this.lowFilter || !this.midFilter || !this.highFilter) return;
     const [lowGain, midGain, highGain] = EQ_GAIN_PRESETS[this.eqPreset] || [0, 0, 0];
-    const now = this.ctx.currentTime;
     const midFreq = this.eqPreset === 'vocal' ? 2500 : 1100;
     const midQ = this.eqPreset === 'vocal' ? 0.95 : 0.85;
-    this.lowFilter.gain.setTargetAtTime(lowGain, now, 0.02);
-    this.midFilter.frequency.setTargetAtTime(midFreq, now, 0.02);
-    this.midFilter.Q.setTargetAtTime(midQ, now, 0.02);
-    this.midFilter.gain.setTargetAtTime(midGain, now, 0.02);
-    this.highFilter.gain.setTargetAtTime(highGain, now, 0.02);
+    this.setAudioParamSafe(this.lowFilter.gain, lowGain, 0.02);
+    this.setAudioParamSafe(this.midFilter.frequency, midFreq, 0.02);
+    this.setAudioParamSafe(this.midFilter.Q, midQ, 0.02);
+    this.setAudioParamSafe(this.midFilter.gain, midGain, 0.02);
+    this.setAudioParamSafe(this.highFilter.gain, highGain, 0.02);
 
     // Same-Loudness EQ makeup compensation: keeps perceived loudness steady across all EQ presets
     const makeupDb = this.normalizationEnabled ? (EQ_MAKEUP_GAIN_DB[this.eqPreset] ?? 0) : 0;
     this.currentEqMakeupDb = makeupDb;
     if (this.eqMakeupGainNode) {
-      this.eqMakeupGainNode.gain.setTargetAtTime(dbToLinear(makeupDb), now, 0.025);
+      this.setAudioParamSafe(this.eqMakeupGainNode.gain, dbToLinear(makeupDb), 0.025);
     }
   }
 
@@ -3339,43 +3474,22 @@ export class AudioEngine {
       }
     }
     if (!this.ctx) return;
-    const now = this.ctx.currentTime;
     this.applyEqFilters();
     if (this.compressorNode) {
-      this.compressorNode.threshold.setTargetAtTime(
-        this.normalizationEnabled ? -18 : 0,
-        now,
-        0.04
-      );
-      this.compressorNode.ratio.setTargetAtTime(
-        this.normalizationEnabled ? 3.0 : 1,
-        now,
-        0.04
-      );
+      this.setAudioParamSafe(this.compressorNode.threshold, this.normalizationEnabled ? -14 : 0, 0.04);
+      this.setAudioParamSafe(this.compressorNode.ratio, this.normalizationEnabled ? 2.2 : 1, 0.04);
     }
     if (this.limiterNode) {
-      this.limiterNode.threshold.setTargetAtTime(
-        this.normalizationEnabled ? -1.0 : -0.4,
-        now,
-        0.03
-      );
-      this.limiterNode.ratio.setTargetAtTime(20, now, 0.03);
+      this.setAudioParamSafe(this.limiterNode.threshold, this.normalizationEnabled ? -1.0 : -0.4, 0.03);
+      this.setAudioParamSafe(this.limiterNode.ratio, 20, 0.03);
     }
     if (this.agcGainNode && !this.normalizationEnabled) {
       this.currentAgcGainDb = 0;
-      this.agcGainNode.gain.setTargetAtTime(1, now, 0.04);
+      this.setAudioParamSafe(this.agcGainNode.gain, 1, 0.04);
     }
     if (this.bypassGainNode && this.vocalOutGainNode) {
-      this.bypassGainNode.gain.setTargetAtTime(
-        this.vocalReductionEnabled ? 0 : 1,
-        now,
-        0.03
-      );
-      this.vocalOutGainNode.gain.setTargetAtTime(
-        this.vocalReductionEnabled ? 1.0 : 0,
-        now,
-        0.03
-      );
+      this.setAudioParamSafe(this.bypassGainNode.gain, this.vocalReductionEnabled ? 0 : 1, 0.03);
+      this.setAudioParamSafe(this.vocalOutGainNode.gain, this.vocalReductionEnabled ? 1.0 : 0, 0.03);
     }
   }
 
@@ -3467,6 +3581,25 @@ export class AudioEngine {
     };
   }
 
+  public getDspDebug() {
+    return {
+      backend: this.activeBackend,
+      ctxState: this.ctx?.state ?? 'none',
+      eqPreset: this.eqPreset,
+      crossfadeSeconds: this.crossfadeSeconds,
+      normalizationEnabled: this.normalizationEnabled,
+      loudnessTarget: this.loudnessTarget,
+      gainNodeGain: this.gainNode?.gain.value ?? null,
+      eqMakeupGain: this.eqMakeupGainNode?.gain.value ?? null,
+      agcGain: this.agcGainNode?.gain.value ?? null,
+      lowGain: this.lowFilter?.gain.value ?? null,
+      midGain: this.midFilter?.gain.value ?? null,
+      highGain: this.highFilter?.gain.value ?? null,
+      ytCalibratedVolume: this.getCalibratedYouTubeVolume(),
+      ytFadeActive: this.ytFadeTimer !== null
+    };
+  }
+
   public setVocalReduction(enabled: boolean) {
     this.vocalReductionEnabled = enabled;
     this.applyDspSettings();
@@ -3478,7 +3611,20 @@ export class AudioEngine {
 
   public setEqPreset(preset: EqPreset) {
     this.eqPreset = preset;
+    this.clearYouTubeFade(true);
     this.applyEqFilters();
+    if (this.activeBackend === 'html5' && !this.usingPassthroughStream && this.ctx) {
+      if (this.isPlaying && this.ctx.state !== 'running') {
+        this.ctx
+          .resume()
+          .then(() => {
+            this.applyDspSettings();
+            this.ensureHtml5OutputGainHealthy(true);
+          })
+          .catch(() => { });
+      }
+      this.ensureHtml5OutputGainHealthy(true);
+    }
   }
 
   public getEqPreset(): EqPreset {

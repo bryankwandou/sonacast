@@ -38,13 +38,14 @@ import {
 import { applyCoverFallback } from '../../utils/coverFallback';
 import { exportLyricQuotePng } from '../../services/recommendationEngine';
 import { useCoverAccentRgb } from '../../utils/coverColor';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface ExpandedPlayerModalProps {
   isOpen: boolean;
   onClose: () => void;
   track: Track;
   isPlaying: boolean;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
   isLiked: boolean;
   shuffle: boolean;
@@ -111,7 +112,7 @@ export const ExpandedPlayerModal: React.FC<ExpandedPlayerModalProps> = ({
   onClose,
   track,
   isPlaying,
-  currentTime,
+  currentTime: currentTimeProp,
   duration,
   isLiked,
   shuffle,
@@ -158,6 +159,12 @@ export const ExpandedPlayerModal: React.FC<ExpandedPlayerModalProps> = ({
   isResolvingSharedTrack = false
 }) => {
   const { t } = useAppPreferences();
+  const liveTime = usePlaybackTime({
+    cadence: 'lyrics',
+    enabled: isOpen && currentTimeProp === undefined,
+    lowCpuMode
+  });
+  const currentTime = currentTimeProp ?? liveTime;
   const [showDsp, setShowDsp] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
   const [creditsEntry, setCreditsEntry] = useState<{ key: string; data: TrackCreditsInfo } | null>(null);

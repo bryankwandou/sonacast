@@ -4,13 +4,14 @@ import type { LyricLine } from '../../types';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { buildCoverFallbackDataUri } from '../../utils/coverFallback';
 import { Maximize2, Minimize2, Sparkles, Sliders } from 'lucide-react';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface OrbwaveCanvasProps {
   coverUrl: string;
   title: string;
   artist: string;
   lyrics: LyricLine[];
-  currentTime: number;
+  currentTime?: number;
   palette?: 'emerald' | 'cyber' | 'amber' | 'ice';
   showLyricsOverlay?: boolean;
   lowCpuMode?: boolean;
@@ -67,13 +68,19 @@ export const OrbwaveCanvas: React.FC<OrbwaveCanvasProps> = ({
   title,
   artist,
   lyrics,
-  currentTime,
+  currentTime: currentTimeProp,
   palette = 'emerald',
   showLyricsOverlay = true,
   lowCpuMode = false,
   isPlaying = true
 }) => {
   const { theme } = useAppPreferences();
+  const liveTime = usePlaybackTime({
+    cadence: 'lyrics',
+    enabled: showLyricsOverlay && currentTimeProp === undefined,
+    lowCpuMode
+  });
+  const currentTime = currentTimeProp ?? liveTime;
   const isLight = theme === 'light';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);

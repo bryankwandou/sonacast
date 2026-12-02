@@ -2974,14 +2974,26 @@ export async function searchTracksOnline(query: string): Promise<Track[]> {
   }
 }
 
+export function getLocalDayKey(ts = Date.now()): string {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export interface PopularChartsResult {
   global: Track[];
   indonesia: Track[];
   albums: CatalogAlbum[];
   playlists: CatalogPlaylist[];
+  updatedAt?: string;
+  dayKey?: string;
+  source?: 'daily-cdn' | 'live-daily-browser' | 'fallback';
 }
 
 interface ChartsApiPayload {
+  updatedAt?: string;
   global?: CatalogApiItem[];
   us?: CatalogApiItem[];
   indonesia?: CatalogApiItem[];
@@ -3033,8 +3045,9 @@ const DAILY_CHARTS_FEED_URLS = [
   'https://cdn.jsdelivr.net/gh/bryankwandou/sonacast@catalog-data/daily-charts.json',
   'https://raw.githubusercontent.com/bryankwandou/sonacast/catalog-data/daily-charts.json'
 ];
-const DAILY_CHARTS_CACHE_KEY = 'sonacast_daily_charts_v7';
-const DAILY_CHARTS_TTL_MS = 12 * 60 * 60 * 1000;
+const DAILY_CHARTS_CACHE_KEY = 'sonacast_daily_charts_v8';
+const DAILY_CHARTS_TTL_MS = 24 * 60 * 60 * 1000;
+const DAILY_CHARTS_MAX_FEED_AGE_MS = 26 * 60 * 60 * 1000;
 const NON_MUSIC_EXTRA_RE = /\b(sound\s*effects?|sfx|original\s+motion\s+picture|video\s+game|minecraft|bandai|asmr|karaoke|lullaby|white\s*noise|brown\s*noise|pink\s*noise|rain\s*sounds|sleep\s*sounds|sleeptherapy|deep\s+sleep|for\s+sleep|relaxation|meditation|gorguts|obscura|magical\s+strings|cynthoni|death\s+metal)\b/i;
 const RETRO_PL_RE = /\b(?:top\s+hits\s+19[678]\d|best\s+of\s+hits\s+19[678]\d|christmas|xmas|natal|sleep|relaxation|meditation|calm\s+piano|study\s+lofi|chill\s+lofi|country)\b/i;
 
@@ -3117,10 +3130,14 @@ function mergeDailyPlaylists(livePlaylists?: CatalogPlaylist[]): CatalogPlaylist
 const CHART_COUNTRY_CROSSOVER_RE =
   /\b(country|ella\s+langley|morgan\s+wallen|luke\s+combs|zach\s+bryan|bailey\s+zimmerman|megan\s+moroney|riley\s+green|lainey\s+wilson|cody\s+johnson|tucker\s+wetmore|hudson\s+westbrook|jordan\s+davis|tyler\s+childers|chris\s+stapleton|jason\s+aldean|kane\s+brown|dylan\s+marlowe|gavin\s+adcock|zach\s+top|choosin'\s+texas)\b/i;
 
-export async function fetchPopularCharts(): Promise<PopularChartsResult> {
+export async function fetchPopularCharts(forceRefresh = false): Promise<PopularChartsResult> {
   const toTrackList = catalogItemsToTracks;
+  const todayKey = getLocalDayKey();
 
-  const mapChartsPayload = (data: ChartsApiPayload): PopularChartsResult => {
+  const mapChartsPayload = (
+    data: ChartsApiPayload,
+    meta?: { updatedAt?: string; dayKey?: string; source?: PopularChartsResult['source'] }
+  ): PopularChartsResult => {
     const seenGlobal = new Set<string>();
     const globalItems: CatalogApiItem[] = [];
     for (const item of [...(data.global || []), ...(data.us || [])]) {
@@ -3144,29 +3161,41 @@ export async function fetchPopularCharts(): Promise<PopularChartsResult> {
       global: toTrackList(globalItems.slice(0, 30)),
       indonesia: toTrackList((data.indonesia || []).slice(0, 24)),
       albums: mergeDailyAlbums(filteredAlbums),
-      playlists: mergeDailyPlaylists(data.featuredPlaylists)
+      playlists: mergeDailyPlaylists(data.featuredPlaylists),
+      updatedAt: meta?.updatedAt || data.updatedAt,
+      dayKey: meta?.dayKey || todayKey,
+      source: meta?.source || 'fallback'
     };
   };
 
-  // 1. Check 12h browser storage cache first (0 network / 0 Vercel quota)
-  try {
-    const cachedRaw = localStorage.getItem(DAILY_CHARTS_CACHE_KEY);
-    if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw) as {
-        cachedAt?: number;
-        payload?: ChartsApiPayload;
-      };
-      if (
-        parsed?.cachedAt &&
-        Date.now() - parsed.cachedAt < DAILY_CHARTS_TTL_MS &&
-        parsed.payload &&
-        ((parsed.payload.global?.length || 0) > 0 || (parsed.payload.indonesia?.length || 0) > 0)
-      ) {
-        return mapChartsPayload(parsed.payload);
+  // 1. Check same-day browser cache first (rolls over automatically at local 00:00, 0 Vercel compute)
+  if (!forceRefresh) {
+    try {
+      const cachedRaw = localStorage.getItem(DAILY_CHARTS_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as {
+          cachedAt?: number;
+          dayKey?: string;
+          source?: PopularChartsResult['source'];
+          payload?: ChartsApiPayload;
+        };
+        if (
+          parsed?.cachedAt &&
+          parsed.dayKey === todayKey &&
+          Date.now() - parsed.cachedAt < DAILY_CHARTS_TTL_MS &&
+          parsed.payload &&
+          ((parsed.payload.global?.length || 0) > 0 || (parsed.payload.indonesia?.length || 0) > 0)
+        ) {
+          return mapChartsPayload(parsed.payload, {
+            updatedAt: parsed.payload.updatedAt,
+            dayKey: parsed.dayKey,
+            source: parsed.source || 'daily-cdn'
+          });
+        }
       }
+    } catch {
+      // Ignore storage read failure
     }
-  } catch {
-    // Ignore storage read failure
   }
 
   // 2. Read daily 24h CI/CD catalog feed directly via free CDN + enrich live external charts/albums (0 Vercel compute)
@@ -3243,7 +3272,10 @@ export async function fetchPopularCharts(): Promise<PopularChartsResult> {
       const feedRes = await fetch(feedUrl, { signal: AbortSignal.timeout(3500) });
       if (feedRes.ok) {
         const data: ChartsApiPayload = await feedRes.json();
-        if ((data.global?.length || 0) > 0 || (data.indonesia?.length || 0) > 0) {
+        const feedTs = Date.parse(String(data.updatedAt || ''));
+        const isFreshDailyFeed =
+          Number.isFinite(feedTs) && Date.now() - feedTs <= DAILY_CHARTS_MAX_FEED_AGE_MS;
+        if (isFreshDailyFeed && ((data.global?.length || 0) > 0 || (data.indonesia?.length || 0) > 0)) {
           let payload = data;
           if ((data.featuredAlbums?.length || 0) < 6) {
             const [usAlb, idAlb] = await Promise.all([
@@ -3255,12 +3287,21 @@ export async function fetchPopularCharts(): Promise<PopularChartsResult> {
           try {
             localStorage.setItem(
               DAILY_CHARTS_CACHE_KEY,
-              JSON.stringify({ cachedAt: Date.now(), payload })
+              JSON.stringify({
+                cachedAt: Date.now(),
+                dayKey: todayKey,
+                source: 'daily-cdn',
+                payload
+              })
             );
           } catch {
             // Ignore quota errors
           }
-          return mapChartsPayload(payload);
+          return mapChartsPayload(payload, {
+            updatedAt: payload.updatedAt,
+            dayKey: todayKey,
+            source: 'daily-cdn'
+          });
         }
       }
     } catch {
@@ -3307,7 +3348,9 @@ export async function fetchPopularCharts(): Promise<PopularChartsResult> {
       recordType: 'album'
     }));
 
+  const directUpdatedAt = new Date().toISOString();
   const directPayload: ChartsApiPayload = {
+    updatedAt: directUpdatedAt,
     global: [...dzTracks, ...usItems],
     us: usItems,
     indonesia: idItems,
@@ -3318,14 +3361,23 @@ export async function fetchPopularCharts(): Promise<PopularChartsResult> {
     if ((directPayload.global?.length || 0) > 0 || (directPayload.indonesia?.length || 0) > 0) {
       localStorage.setItem(
         DAILY_CHARTS_CACHE_KEY,
-        JSON.stringify({ cachedAt: Date.now(), payload: directPayload })
+        JSON.stringify({
+          cachedAt: Date.now(),
+          dayKey: todayKey,
+          source: 'live-daily-browser',
+          payload: directPayload
+        })
       );
     }
   } catch {
     // Ignore storage quota errors
   }
 
-  return mapChartsPayload(directPayload);
+  return mapChartsPayload(directPayload, {
+    updatedAt: directUpdatedAt,
+    dayKey: todayKey,
+    source: 'live-daily-browser'
+  });
 }
 
 export const FEATURED_RELEASE_ALBUMS: CatalogAlbum[] = [

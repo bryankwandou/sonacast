@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const DAY_LOCK_MS = 23 * 60 * 60 * 1000;
+const DAY_LOCK_MS = 22 * 60 * 60 * 1000;
 
 const BLOCKED_MODIFIER_REGEX =
   /\b(karaoke|8d\s+audio|nightcore|slowed(?:\s*\+\s*|\s+)reverb|sped\s+up|ringtone|parody|backing\s+track|music\s+box|lullaby|8-bit|10\s+hours?|1\s+hour|extended\s+mix)\b/i;

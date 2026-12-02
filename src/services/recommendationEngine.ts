@@ -39,7 +39,7 @@ export const DEFAULT_RECOMMENDATION_STATE: RecommendationState = {
   autoplayDefaultApplied: true,
   playbackRate: 1,
   eqPreset: 'flat',
-  crossfadeSeconds: 2
+  crossfadeSeconds: 0
 };
 
 export type MoodLabelKey =
@@ -1922,7 +1922,7 @@ export function loadRecommendationState(): RecommendationState {
       crossfadeSeconds:
         typeof parsed.crossfadeSeconds === 'number' && parsed.crossfadeSeconds >= 0 && parsed.crossfadeSeconds <= 10
           ? parsed.crossfadeSeconds
-          : 2
+          : 0
     };
     if (!parsed.autoplayDefaultApplied) {
       saveRecommendationState(loaded);

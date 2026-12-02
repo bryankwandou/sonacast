@@ -20,12 +20,13 @@ import {
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { useCoverAccentRgb } from '../../utils/coverColor';
 import { PlayingBars } from '../common/PlayingBars';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface VibeFeedViewProps {
   tracks: Track[];
   currentTrack: Track | null;
   isPlaying: boolean;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
   lyrics: LyricLine[];
   lyricsSynced?: boolean;
@@ -54,7 +55,7 @@ export const VibeFeedView: React.FC<VibeFeedViewProps> = ({
   tracks,
   currentTrack,
   isPlaying,
-  currentTime,
+  currentTime: currentTimeProp,
   duration,
   lyrics,
   lyricsSynced,
@@ -79,6 +80,8 @@ export const VibeFeedView: React.FC<VibeFeedViewProps> = ({
   onWatchVideo
 }) => {
   const { t } = useAppPreferences();
+  const liveTime = usePlaybackTime({ cadence: 'lyrics', enabled: currentTimeProp === undefined, lowCpuMode });
+  const currentTime = currentTimeProp ?? liveTime;
   const wheelCooldownRef = useRef<number>(0);
   const [vibeReactions, setVibeReactions] = useState<Record<string, string[]>>(() => {
     try {

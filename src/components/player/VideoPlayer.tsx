@@ -3,6 +3,7 @@ import type { MusicVideoCandidate, Track } from '../../types';
 import { Disc3, ExternalLink, Film, Loader2, Maximize2, RefreshCw } from 'lucide-react';
 import { applyCoverFallback } from '../../utils/coverFallback';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface VideoPlayerProps {
   track: Track;
@@ -25,7 +26,7 @@ interface VideoPlayerProps {
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   track,
   isPlaying,
-  currentTime = 0,
+  currentTime: currentTimeProp,
   hasLiveYouTubeStage = false,
   isYtVisualReady = true,
   ytStreamError = null,
@@ -47,6 +48,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const videoError = errorVideoKey === currentVideoKey;
 
   const hasMp4Video = Boolean(track.videoUrl && track.videoUrl.trim().length > 0 && !videoError);
+  const liveTime = usePlaybackTime({
+    cadence: 'second',
+    enabled: currentTimeProp === undefined && !hasLiveYouTubeStage && hasMp4Video,
+    lowCpuMode
+  });
+  const currentTime = currentTimeProp ?? liveTime;
   const currentCandidate =
     videoCandidates.find((c) => c.videoId === activeVideoId) || videoCandidates[0];
   const currentIdx = videoCandidates.findIndex((c) => c.videoId === activeVideoId);

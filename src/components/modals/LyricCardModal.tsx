@@ -8,13 +8,14 @@ import {
   type LyricCardTheme
 } from '../../services/recommendationEngine';
 import { buildTrackShareUrl, copyTextToClipboard } from '../../utils/shareTrack';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface LyricCardModalProps {
   isOpen: boolean;
   onClose: () => void;
   track: Track;
   initialLineIndex?: number | null;
-  currentTime: number;
+  currentTime?: number;
 }
 
 const THEME_OPTIONS: { id: LyricCardTheme; label: string; swatchClass: string }[] = [
@@ -54,6 +55,8 @@ const LyricCardStudioContent: React.FC<Omit<LyricCardModalProps, 'isOpen'>> = ({
   currentTime
 }) => {
   const { t } = useAppPreferences();
+  const liveCurrentTime = usePlaybackTime({ enabled: currentTime === undefined });
+  const effectiveCurrentTime = currentTime ?? liveCurrentTime;
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lyrics = useMemo(
     () => (track.lyrics || []).filter((line) => Boolean(line?.text?.trim())),
@@ -62,7 +65,7 @@ const LyricCardStudioContent: React.FC<Omit<LyricCardModalProps, 'isOpen'>> = ({
 
   const [theme, setTheme] = useState<LyricCardTheme>('nocturne');
   const [selectedIndices, setSelectedIndices] = useState<number[]>(() =>
-    computeInitialLineIndices(lyrics, initialLineIndex, currentTime)
+    computeInitialLineIndices(lyrics, initialLineIndex, effectiveCurrentTime)
   );
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
@@ -314,8 +317,12 @@ export const LyricCardModal: React.FC<LyricCardModalProps> = ({
   onClose,
   track,
   initialLineIndex = null,
-  currentTime
+  currentTime: currentTimeProp
 }) => {
+  const liveTime = usePlaybackTime({
+    cadence: 'lyrics',
+    enabled: isOpen && currentTimeProp === undefined
+  });
   if (!isOpen) return null;
   return (
     <LyricCardStudioContent
@@ -323,7 +330,7 @@ export const LyricCardModal: React.FC<LyricCardModalProps> = ({
       onClose={onClose}
       track={track}
       initialLineIndex={initialLineIndex}
-      currentTime={currentTime}
+      currentTime={currentTimeProp ?? liveTime}
     />
   );
 };

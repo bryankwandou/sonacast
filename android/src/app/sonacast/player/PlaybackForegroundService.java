@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -23,6 +25,15 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * High-priority Android foreground media service holding:
@@ -44,6 +55,7 @@ public class PlaybackForegroundService extends Service {
 
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_ARTIST = "artist";
+    public static final String EXTRA_COVER_URL = "coverUrl";
     public static final String EXTRA_PLAYING = "playing";
     public static final String EXTRA_LOW_CPU = "lowCpu";
     public static final String EXTRA_DURATION_MS = "durationMs";
@@ -72,11 +84,21 @@ public class PlaybackForegroundService extends Service {
 
     private String currentTitle = "Sonacast";
     private String currentArtist = "24/7 Audio Stream";
+    private String currentCoverUrl = "";
+    private Bitmap currentCoverBitmap = null;
     private boolean currentPlaying = false;
     private boolean currentLowCpu = false;
     private long currentDurationMs = 0L;
     private long currentPositionMs = -1L;
+    private long currentPositionBaseElapsedMs = 0L;
     private boolean foregroundStarted = false;
+    private final ExecutorService artExecutor = Executors.newSingleThreadExecutor();
+    private final Map<String, Bitmap> artCache = new LinkedHashMap<String, Bitmap>(12, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
+            return size() > 8;
+        }
+    };
 
     private final AudioManager.OnAudioFocusChangeListener focusChangeListener =
         new AudioManager.OnAudioFocusChangeListener() {
@@ -200,6 +222,7 @@ public class PlaybackForegroundService extends Service {
             } else if (ACTION_UPDATE.equals(action)) {
                 String t = intent.getStringExtra(EXTRA_TITLE);
                 String a = intent.getStringExtra(EXTRA_ARTIST);
+                String cover = intent.getStringExtra(EXTRA_COVER_URL);
                 if (t != null && !t.isEmpty()) currentTitle = t;
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 currentPlaying = intent.getBooleanExtra(EXTRA_PLAYING, false);
@@ -207,7 +230,20 @@ public class PlaybackForegroundService extends Service {
                 long dur = intent.getLongExtra(EXTRA_DURATION_MS, 0L);
                 if (dur > 0L) currentDurationMs = dur;
                 long pos = intent.getLongExtra(EXTRA_POSITION_MS, -1L);
-                if (pos >= 0L) currentPositionMs = pos;
+                if (pos >= 0L) {
+                    currentPositionMs = pos;
+                    currentPositionBaseElapsedMs = SystemClock.elapsedRealtime();
+                }
+                if (cover == null || cover.trim().isEmpty()) {
+                    currentCoverUrl = "";
+                    currentCoverBitmap = null;
+                } else if (!cover.equals(currentCoverUrl) || currentCoverBitmap == null || currentCoverBitmap.isRecycled()) {
+                    if (!cover.equals(currentCoverUrl)) {
+                        currentCoverUrl = cover;
+                        currentCoverBitmap = null;
+                    }
+                    loadCoverArtAsync(cover);
+                }
             }
         }
 
@@ -383,6 +419,124 @@ public class PlaybackForegroundService extends Service {
         }
     }
 
+    private void loadCoverArtAsync(final String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return;
+        }
+        synchronized (artCache) {
+            Bitmap cached = artCache.get(url);
+            if (cached != null && !cached.isRecycled()) {
+                currentCoverBitmap = cached;
+                return;
+            }
+        }
+        if (artExecutor.isShutdown()) {
+            return;
+        }
+        artExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap bmp = fetchScaledCoverBitmap(url);
+                if (bmp == null) {
+                    return;
+                }
+                synchronized (artCache) {
+                    artCache.put(url, bmp);
+                }
+                MAIN_HANDLER.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (url.equals(currentCoverUrl)) {
+                            currentCoverBitmap = bmp;
+                            updateMediaSessionState();
+                            if (foregroundStarted && notificationManager != null) {
+                                notificationManager.notify(NOTIFICATION_ID, buildMediaNotification());
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private Bitmap fetchScaledCoverBitmap(String urlStr) {
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        try {
+            String resolved = urlStr.startsWith("/")
+                ? ("https://sonacast-ten.vercel.app" + urlStr)
+                : urlStr;
+            if (!resolved.startsWith("https://") && !resolved.startsWith("http://")) {
+                return null;
+            }
+            conn = (HttpURLConnection) new URL(resolved).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(6000);
+            conn.setInstanceFollowRedirects(true);
+            conn.connect();
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                return null;
+            }
+            in = conn.getInputStream();
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = in.read(buf)) != -1) {
+                total += read;
+                if (total > 2 * 1024 * 1024) {
+                    return null;
+                }
+                baos.write(buf, 0, read);
+            }
+            byte[] data = baos.toByteArray();
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            int sample = 1;
+            while (maxDim / sample > 256) {
+                sample *= 2;
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = Math.max(1, sample);
+            opts.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap decoded = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            if (decoded == null) {
+                return null;
+            }
+            if (decoded.getWidth() > 256 || decoded.getHeight() > 256) {
+                float scale = 256.0f / Math.max(decoded.getWidth(), decoded.getHeight());
+                int w = Math.max(1, Math.round(decoded.getWidth() * scale));
+                int h = Math.max(1, Math.round(decoded.getHeight() * scale));
+                Bitmap scaled = Bitmap.createScaledBitmap(decoded, w, h, true);
+                if (scaled != decoded) {
+                    decoded.recycle();
+                }
+                return scaled;
+            }
+            return decoded;
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Throwable ignored) {
+                    // Ignore stream close failure
+                }
+            }
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignored) {
+                    // Ignore disconnect failure
+                }
+            }
+        }
+    }
+
     private void updateMediaSessionState() {
         if (mediaSession == null) return;
         MediaMetadata.Builder metaBuilder = new MediaMetadata.Builder()
@@ -390,6 +544,15 @@ public class PlaybackForegroundService extends Service {
             .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist);
         if (currentDurationMs > 0L) {
             metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, currentDurationMs);
+        }
+        if (currentCoverUrl != null && (currentCoverUrl.startsWith("https://") || currentCoverUrl.startsWith("http://"))) {
+            metaBuilder.putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, currentCoverUrl);
+            metaBuilder.putString(MediaMetadata.METADATA_KEY_ART_URI, currentCoverUrl);
+        }
+        if (currentCoverBitmap != null && !currentCoverBitmap.isRecycled()) {
+            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, currentCoverBitmap);
+            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ART, currentCoverBitmap);
+            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, currentCoverBitmap);
         }
         mediaSession.setMetadata(metaBuilder.build());
 
@@ -401,11 +564,19 @@ public class PlaybackForegroundService extends Service {
             | PlaybackState.ACTION_STOP
             | PlaybackState.ACTION_SEEK_TO;
         int state = currentPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
-        long pos = currentPositionMs >= 0L ? currentPositionMs : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+        long effectivePos = currentPositionMs;
+        if (currentPlaying && currentPositionMs >= 0L && currentPositionBaseElapsedMs > 0L) {
+            long delta = Math.max(0L, SystemClock.elapsedRealtime() - currentPositionBaseElapsedMs);
+            effectivePos = currentPositionMs + delta;
+            if (currentDurationMs > 0L && effectivePos > currentDurationMs) {
+                effectivePos = currentDurationMs;
+            }
+        }
+        long pos = effectivePos >= 0L ? effectivePos : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
         float speed = currentPlaying ? 1.0f : 0.0f;
         PlaybackState playbackState = new PlaybackState.Builder()
             .setActions(actions)
-            .setState(state, pos, speed)
+            .setState(state, pos, speed, SystemClock.elapsedRealtime())
             .build();
         mediaSession.setPlaybackState(playbackState);
     }
@@ -455,6 +626,10 @@ public class PlaybackForegroundService extends Service {
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
 
+        if (currentCoverBitmap != null && !currentCoverBitmap.isRecycled()) {
+            builder.setLargeIcon(currentCoverBitmap);
+        }
+
         return builder
             .setContentTitle(currentTitle)
             .setContentText(sub)
@@ -490,6 +665,7 @@ public class PlaybackForegroundService extends Service {
     @Override
     public void onDestroy() {
         foregroundStarted = false;
+        artExecutor.shutdownNow();
         stopSilentAudioFlingerKeepalive();
         abandonAudioFocus();
         releaseLocks();

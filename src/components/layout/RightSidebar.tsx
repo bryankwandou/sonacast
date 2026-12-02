@@ -32,6 +32,7 @@ import {
 } from '../../services/recommendationEngine';
 import { applyCoverFallback } from '../../utils/coverFallback';
 import { PlayingBars } from '../common/PlayingBars';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface RightSidebarProps {
   queue: Track[];
@@ -71,7 +72,7 @@ interface RightSidebarProps {
   onCloseMobile?: () => void;
 }
 
-export const RightSidebar: React.FC<RightSidebarProps> = ({
+export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
   queue,
   manualQueue = [],
   currentTrack,
@@ -89,7 +90,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   likedTrackIds,
   onToggleLike,
   onSeek,
-  currentTime = 0,
+  currentTime: currentTimeProp,
   lyricsOffset = 0,
   radioStations,
   onSelectRadio,
@@ -106,14 +107,34 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   onCloseMobile
 }) => {
   const { t } = useAppPreferences();
+  const [isDesktopXl, setIsDesktopXl] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1380px)').matches : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1380px)');
+    const onChange = () => setIsDesktopXl(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const isVisible = isDesktopXl || isMobileOpen;
+
   const [activePanelTab, setActivePanelTab] = useState<'queue' | 'lyrics' | 'related'>('queue');
+  const liveTime = usePlaybackTime({
+    cadence: 'lyrics',
+    enabled: isVisible && activePanelTab === 'lyrics' && currentTimeProp === undefined,
+    lowCpuMode
+  });
+  const currentTime = currentTimeProp ?? liveTime;
+
   const [showAllFlags, setShowAllFlags] = useState(false);
   const [creditsEntry, setCreditsEntry] = useState<{ key: string; data: TrackCreditsInfo } | null>(null);
   const activeSidebarLyricRef = useRef<HTMLButtonElement | null>(null);
   const currentCreditsKey = `${currentTrack.id}::${currentTrack.title}`;
 
   useEffect(() => {
-    if (activePanelTab !== 'related' || currentTrack.sourceTag === 'live-radio') return;
+    if (!isVisible || activePanelTab !== 'related' || currentTrack.sourceTag === 'live-radio') return;
     if (creditsEntry?.key === currentCreditsKey) return;
     let cancelled = false;
     void fetchTrackCreditsOnline(
@@ -142,16 +163,18 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   ]);
 
   const currentClassProfile = useMemo(() => {
+    if (!isVisible) return null;
     const tier = classifyTrackTier(currentTrack);
     return SONIC_CLASS_PROFILES[tier.classId];
-  }, [currentTrack]);
+  }, [isVisible, currentTrack]);
 
   const currentMusicFlags = useMemo(() => {
+    if (!isVisible) return null;
     if (currentTrack.musicFlags && currentTrack.musicFlags.count >= MUSIC_FLAG_DIMENSIONS.length) {
       return currentTrack.musicFlags;
     }
     return computeTrackMusicFlags(currentTrack);
-  }, [currentTrack]);
+  }, [isVisible, currentTrack]);
 
   const formatFlagToken = (raw: string): string =>
     raw
@@ -161,15 +184,17 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       .join(' ');
 
   const relatedTracks = useMemo(() => {
+    if (!isVisible) return [];
     return selectCohesiveCandidatePool(currentTrack, queue, 3).slice(0, 6);
-  }, [currentTrack, queue]);
+  }, [isVisible, currentTrack, queue]);
 
   const relatedArtists = useMemo(() => {
+    if (!isVisible || !currentClassProfile) return [];
     const primary = currentTrack.artist.split(/[,&]|ft\.?/i)[0].trim().toLowerCase();
     return currentClassProfile.peerArtists
       .filter((name: string) => name.toLowerCase() !== primary)
       .slice(0, 6);
-  }, [currentTrack.artist, currentClassProfile]);
+  }, [isVisible, currentTrack.artist, currentClassProfile]);
 
   const currentQueueIdx = queue.findIndex((item) => item.id === currentTrack.id);
   const orderedUpcoming =
@@ -207,9 +232,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   );
 
   useEffect(() => {
-    if (activePanelTab !== 'lyrics' || activeLyricIdx < 0) return;
+    if (!isVisible || activePanelTab !== 'lyrics' || activeLyricIdx < 0) return;
     activeSidebarLyricRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [activePanelTab, activeLyricIdx]);
+  }, [isVisible, activePanelTab, activeLyricIdx]);
+
+  if (!isVisible || !currentClassProfile || !currentMusicFlags) {
+    return null;
+  }
 
   return (
     <aside
@@ -896,4 +925,4 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       </div>
     </aside>
   );
-};
+});

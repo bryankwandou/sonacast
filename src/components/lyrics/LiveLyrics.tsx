@@ -10,10 +10,11 @@ import {
   Share2
 } from 'lucide-react';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface LiveLyricsProps {
   lyrics: LyricLine[];
-  currentTime: number;
+  currentTime?: number;
   onSeek: (seconds: number) => void;
   title: string;
   artist: string;
@@ -29,7 +30,7 @@ interface LiveLyricsProps {
 
 export const LiveLyrics: React.FC<LiveLyricsProps> = ({
   lyrics,
-  currentTime,
+  currentTime: currentTimeProp,
   onSeek,
   title,
   artist,
@@ -42,6 +43,8 @@ export const LiveLyrics: React.FC<LiveLyricsProps> = ({
   fullWidth = false
 }) => {
   const { t } = useAppPreferences();
+  const liveTime = usePlaybackTime({ cadence: 'lyrics', enabled: currentTimeProp === undefined });
+  const currentTime = currentTimeProp ?? liveTime;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const [showManualLookup, setShowManualLookup] = useState(false);

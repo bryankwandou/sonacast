@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { applyCoverFallback, buildCoverFallbackDataUri } from '../../utils/coverFallback';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
+import { usePlaybackTime } from '../../hooks/usePlaybackTime';
 
 interface FloatingMiniPlayerProps {
   track: Track;
@@ -292,10 +293,10 @@ export const openDesktopPipWindow = async (callbacks: {
   return null;
 };
 
-export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
+export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = React.memo(({
   track,
   isPlaying,
-  currentTime = 0,
+  currentTime: currentTimeProp,
   duration = 0,
   lowCpuMode,
   onTogglePlay,
@@ -307,7 +308,16 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
 }) => {
   const { t } = useAppPreferences();
   const [isCompactIcon, setIsCompactIcon] = useState(false);
-  const progressPct = Math.min(100, Math.max(0, (currentTime / Math.max(1, duration || track.duration || 1)) * 100));
+  const liveTime = usePlaybackTime({ cadence: 'second', enabled: currentTimeProp === undefined });
+  const activeTime = currentTimeProp ?? liveTime;
+  const totalDuration = Math.max(1, duration || track.duration || 1);
+  const progressPct = Math.min(100, Math.max(0, (activeTime / totalDuration) * 100));
+  const formatClock = (secs: number) => {
+    const safe = Math.max(0, Math.floor(secs || 0));
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window === 'undefined') return { x: 24, y: 120 };
     return {
@@ -441,6 +451,12 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
           <div className="text-xs font-bold text-[var(--text-primary)] truncate">{track.title}</div>
           <div className="text-[10px] text-[var(--text-dim)] truncate flex items-center gap-1">
             <span className="truncate">{track.artist}</span>
+            <span
+              data-testid="floating-mini-time"
+              className="font-mono tabular-nums text-[var(--text-secondary)] shrink-0"
+            >
+              {formatClock(activeTime)} / {formatClock(totalDuration)}
+            </span>
             {lowCpuMode && (
               <span className="px-1 rounded bg-[var(--accent-soft)] text-[var(--accent-text)] font-mono shrink-0">
                 ECO
@@ -523,5 +539,5 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
       </div>
     </div>
   );
-};
+});
 

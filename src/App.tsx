@@ -312,7 +312,6 @@ export default function App() {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileQueueOpen, setIsMobileQueueOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
   const [volume, setVolume] = useState(0.85);
   const [lyricsStatus, setLyricsStatus] = useState<'idle' | 'loading' | 'loaded' | 'unavailable'>('idle');
   const [lyricsSynced, setLyricsSynced] = useState<boolean>(false);
@@ -605,10 +604,10 @@ export default function App() {
   const lastErrAutoSkipAtRef = useRef(0);
   const lowCpuModeRef = useRef(lowCpuMode);
   const isAndroidBgRef = useRef(false);
-  const isMobileTouchRef = useRef(getMobileDeviceProfile().isMobileOrTouch);
   const isExpandedPlayerOpenRef = useRef(isExpandedPlayerOpen);
-  const lastTimeCommitMsRef = useRef(0);
-  const lastCommittedSecRef = useRef(-1);
+  const prewarmed35TrackIdRef = useRef<string | null>(null);
+  const pipLastUpdateMsRef = useRef(0);
+  const syncAndroidMediaNowRef = useRef<() => void>(() => { });
 
   const rememberDiscoveredTrack = useCallback((tr: Track | null | undefined) => {
     if (!tr || !tr.id) return;
@@ -627,7 +626,7 @@ export default function App() {
   }, []);
 
   const currentTrackRef = useRef(currentTrack);
-  const currentTimeRef = useRef(currentTime);
+  const currentTimeRef = useRef(0);
   const queueRef = useRef(queue);
   const manualQueueRef = useRef(manualQueue);
   const recStateRef = useRef(recState);
@@ -639,7 +638,6 @@ export default function App() {
 
   useEffect(() => {
     currentTrackRef.current = currentTrack;
-    currentTimeRef.current = currentTime;
     queueRef.current = queue;
     manualQueueRef.current = manualQueue;
     recStateRef.current = recState;
@@ -651,7 +649,6 @@ export default function App() {
     isExpandedPlayerOpenRef.current = isExpandedPlayerOpen;
   }, [
     currentTrack,
-    currentTime,
     queue,
     manualQueue,
     recState,
@@ -1062,25 +1059,41 @@ export default function App() {
   useEffect(() => {
     const unsubTime = sharedAudioEngine.subscribeTimeUpdate((t) => {
       currentTimeRef.current = t;
-      if ((typeof document !== 'undefined' && document.hidden) || isAndroidBgRef.current) return;
-      const now = performance.now();
-      const needsSmoothLyrics =
-        isStageVisibleRef.current ||
-        isExpandedPlayerOpenRef.current ||
-        Boolean(pipControllerRef.current?.isOpen());
-      if (!needsSmoothLyrics) {
-        const sec = Math.floor(t);
-        if (sec === lastCommittedSecRef.current) return;
-        lastCommittedSecRef.current = sec;
-        lastTimeCommitMsRef.current = now;
-        setCurrentTime(sec);
-        return;
+      const tr = currentTrackRef.current;
+      if (
+        sharedAudioEngine.getIsPlaying() &&
+        tr.duration > 0 &&
+        t / tr.duration >= 0.35 &&
+        prewarmed35TrackIdRef.current !== tr.id
+      ) {
+        prewarmed35TrackIdRef.current = tr.id;
+        const preview = pickNextTrackPure({
+          currentTrack: tr,
+          queue: queueRef.current,
+          manualQueue: manualQueueRef.current,
+          recentTracks: recStateRef.current.recentTracks,
+          state: recStateRef.current,
+          mood: activeMoodRef.current
+        }).nextTrack;
+        prewarmTrackStream(preview);
       }
-      const minGapMs = lowCpuModeRef.current || isMobileTouchRef.current ? 480 : 220;
-      if (now - lastTimeCommitMsRef.current < minGapMs) return;
-      lastTimeCommitMsRef.current = now;
-      lastCommittedSecRef.current = Math.floor(t);
-      setCurrentTime(t);
+
+      if (pipControllerRef.current?.isOpen() && !isAndroidBgRef.current) {
+        const now = performance.now();
+        if (now - pipLastUpdateMsRef.current >= 500) {
+          pipLastUpdateMsRef.current = now;
+          const activeLine =
+            tr.lyrics.slice().reverse().find((l) => t >= l.time)?.text || '';
+          pipControllerRef.current.update({
+            track: tr,
+            isPlaying: sharedAudioEngine.getIsPlaying(),
+            currentTime: t,
+            duration: tr.duration,
+            activeLyricText: activeLine,
+            lowCpuMode: lowCpuModeRef.current
+          });
+        }
+      }
     });
     const unsubVid = sharedAudioEngine.subscribeVideoIdChange((vid) => setActiveYtVideoId(vid));
     const unsubYtVis = sharedAudioEngine.subscribeYouTubeVisualReady((ready) =>
@@ -1097,6 +1110,22 @@ export default function App() {
     });
     const unsubDur = sharedAudioEngine.subscribeDurationChange((realDur) => {
       setCurrentTrack((prev) => ({ ...prev, duration: realDur }));
+      if (
+        typeof navigator !== 'undefined' &&
+        'mediaSession' in navigator &&
+        typeof navigator.mediaSession.setPositionState === 'function' &&
+        realDur > 0
+      ) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: Math.max(1, realDur),
+            playbackRate: recStateRef.current.playbackRate || 1,
+            position: Math.min(Math.max(0, currentTimeRef.current), realDur)
+          });
+        } catch {
+          // Safe fallback
+        }
+      }
       const active = currentTrackRef.current;
       if (
         realDur >= 45 &&
@@ -1797,8 +1826,9 @@ export default function App() {
       }
 
       setStreamError(null);
+      prewarmed35TrackIdRef.current = null;
+      currentTimeRef.current = 0;
       setCurrentTrack(track);
-      setCurrentTime(0);
 
       if (track.sourceTag !== 'live-radio' && playbackContextRef.current.type !== 'radio') {
         setActiveRadioStationId(null);
@@ -2449,7 +2479,8 @@ export default function App() {
     async (fromEnded = false) => {
       if (fromEnded && recStateRef.current.repeatMode === 'one') {
         sharedAudioEngine.seek(0);
-        setCurrentTime(0);
+        currentTimeRef.current = 0;
+        syncAndroidMediaNowRef.current();
         sharedAudioEngine.resume();
         return;
       }
@@ -2598,7 +2629,8 @@ export default function App() {
 
       if (decision.shouldRestartCurrent) {
         sharedAudioEngine.seek(0);
-        setCurrentTime(0);
+        currentTimeRef.current = 0;
+        syncAndroidMediaNowRef.current();
         sharedAudioEngine.resume();
         return;
       }
@@ -2615,7 +2647,8 @@ export default function App() {
   const handlePrev = useCallback(() => {
     if (sharedAudioEngine.getCurrentTime() > 3) {
       sharedAudioEngine.seek(0);
-      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      syncAndroidMediaNowRef.current();
       return;
     }
 
@@ -3620,25 +3653,7 @@ export default function App() {
     };
   }, [isPlaying, currentTrack, queue, manualQueue, recState, activeMood, prewarmTrackStream]);
 
-  // Background pre-resolve next upcoming track ONCE past 35% playback (boolean trigger avoids re-running on every time tick)
-  const passedPrewarmThreshold =
-    currentTrack.duration > 0 && currentTime / currentTrack.duration >= 0.35;
-  useEffect(() => {
-    if (!isPlaying || !passedPrewarmThreshold) return;
-
-    const preview = pickNextTrackPure({
-      currentTrack,
-      queue,
-      manualQueue,
-      recentTracks: recState.recentTracks,
-      state: recState,
-      mood: activeMood
-    }).nextTrack;
-
-    prewarmTrackStream(preview);
-  }, [isPlaying, passedPrewarmThreshold, currentTrack, queue, manualQueue, recState, activeMood, prewarmTrackStream]);
-
-  // OS Lockscreen / Media Keys integration
+  // OS Lockscreen / Media Keys integration (next-track 35% prewarm runs inside subscribeTimeUpdate without App re-renders)
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -3690,7 +3705,6 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const { isNativeAndroid, isMobileOrTouch } = getMobileDeviceProfile();
-    isMobileTouchRef.current = isMobileOrTouch;
     document.documentElement.dataset.mobilePerf = isNativeAndroid || isMobileOrTouch ? 'true' : 'false';
   }, []);
 
@@ -3750,10 +3764,20 @@ export default function App() {
   useEffect(() => {
     const win = window as unknown as {
       SonacastAndroid?: {
+        isNativeApp?: () => boolean;
         syncPlaybackState?: (title: string, artist: string, isPlaying: boolean, lowCpuMode: boolean) => void;
         syncPlaybackStateEx?: (
           title: string,
           artist: string,
+          isPlaying: boolean,
+          lowCpuMode: boolean,
+          durationMs: number,
+          positionMs: number
+        ) => void;
+        syncPlaybackStateV3?: (
+          title: string,
+          artist: string,
+          coverUrl: string,
           isPlaying: boolean,
           lowCpuMode: boolean,
           durationMs: number,
@@ -3765,25 +3789,53 @@ export default function App() {
       __sonacastAndroidBgKeepAlive?: () => void;
     };
 
-    const durationMs = Math.max(0, Math.round((currentTrack.duration || 0) * 1000));
-    const positionMs = Math.max(0, Math.round((currentTimeRef.current || 0) * 1000));
-    const activePlay = isPlaying || Boolean(resolvingTrackId);
-    if (win.SonacastAndroid?.syncPlaybackStateEx) {
-      win.SonacastAndroid.syncPlaybackStateEx(
-        currentTrack.title,
-        currentTrack.artist,
-        activePlay,
-        lowCpuMode,
-        durationMs,
-        positionMs
-      );
-    } else {
-      win.SonacastAndroid?.syncPlaybackState?.(
-        currentTrack.title,
-        currentTrack.artist,
-        activePlay,
-        lowCpuMode
-      );
+    const syncNow = () => {
+      const tr = currentTrackRef.current;
+      const activePlay = sharedAudioEngine.getIsPlaying() || Boolean(resolvingTrackId);
+      const durationMs = Math.max(0, Math.round((tr.duration || 0) * 1000));
+      const liveSecs = sharedAudioEngine.getCurrentTime();
+      currentTimeRef.current = liveSecs;
+      const positionMs = Math.max(0, Math.round((liveSecs || 0) * 1000));
+      const rawCoverUrl = tr.coverUrl || '';
+      const coverUrl =
+        rawCoverUrl.startsWith('/') && typeof window !== 'undefined'
+          ? new URL(rawCoverUrl, window.location.origin).href
+          : rawCoverUrl;
+      if (win.SonacastAndroid?.syncPlaybackStateV3) {
+        win.SonacastAndroid.syncPlaybackStateV3(
+          tr.title,
+          tr.artist,
+          coverUrl,
+          activePlay,
+          lowCpuModeRef.current,
+          durationMs,
+          positionMs
+        );
+      } else if (win.SonacastAndroid?.syncPlaybackStateEx) {
+        win.SonacastAndroid.syncPlaybackStateEx(
+          tr.title,
+          tr.artist,
+          activePlay,
+          lowCpuModeRef.current,
+          durationMs,
+          positionMs
+        );
+      } else {
+        win.SonacastAndroid?.syncPlaybackState?.(
+          tr.title,
+          tr.artist,
+          activePlay,
+          lowCpuModeRef.current
+        );
+      }
+    };
+
+    syncAndroidMediaNowRef.current = syncNow;
+    syncNow();
+
+    let heartbeatId: number | null = null;
+    if ((isPlaying || Boolean(resolvingTrackId)) && win.SonacastAndroid?.isNativeApp?.()) {
+      heartbeatId = window.setInterval(syncNow, 15000);
     }
 
     win.__sonacastNativeMediaAction = (action: string) => {
@@ -3803,12 +3855,17 @@ export default function App() {
         const posMs = Number(action.slice(5));
         if (Number.isFinite(posMs) && posMs >= 0) {
           sharedAudioEngine.seek(posMs / 1000);
+          currentTimeRef.current = posMs / 1000;
+          syncNow();
         }
       }
     };
 
     win.__sonacastAndroidBackgroundState = (inBg: boolean) => {
       const flag = Boolean(inBg);
+      if (flag) {
+        syncNow();
+      }
       isAndroidBgRef.current = flag;
       if (typeof document !== 'undefined') {
         document.documentElement.dataset.androidBg = flag ? 'true' : 'false';
@@ -3819,10 +3876,17 @@ export default function App() {
     win.__sonacastAndroidBgKeepAlive = () => {
       sharedAudioEngine.kickAndroidBackgroundPlayback();
     };
+
+    return () => {
+      if (heartbeatId !== null) {
+        window.clearInterval(heartbeatId);
+      }
+    };
   }, [
     currentTrack.id,
     currentTrack.title,
     currentTrack.artist,
+    currentTrack.coverUrl,
     currentTrack.duration,
     isPlaying,
     resolvingTrackId,
@@ -3832,17 +3896,19 @@ export default function App() {
 
   useEffect(() => {
     if (!pipControllerRef.current?.isOpen()) return;
+    const t = sharedAudioEngine.getCurrentTime();
+    currentTimeRef.current = t;
     const activeLine =
-      currentTrack.lyrics.slice().reverse().find((l) => currentTime >= l.time)?.text || '';
+      currentTrack.lyrics.slice().reverse().find((l) => t >= l.time)?.text || '';
     pipControllerRef.current.update({
       track: currentTrack,
       isPlaying,
-      currentTime,
+      currentTime: t,
       duration: currentTrack.duration,
       activeLyricText: activeLine,
       lowCpuMode
     });
-  }, [currentTrack, isPlaying, lowCpuMode, currentTime]);
+  }, [currentTrack, isPlaying, lowCpuMode]);
 
   const handleToggleLowCpu = useCallback(() => {
     setLowCpuMode((prev) => !prev);
@@ -4025,7 +4091,24 @@ export default function App() {
 
   const handleSeek = (secs: number) => {
     sharedAudioEngine.seek(secs);
-    setCurrentTime(secs);
+    currentTimeRef.current = secs;
+    syncAndroidMediaNowRef.current();
+    if (
+      typeof navigator !== 'undefined' &&
+      'mediaSession' in navigator &&
+      typeof navigator.mediaSession.setPositionState === 'function' &&
+      currentTrackRef.current.duration > 0
+    ) {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: Math.max(1, currentTrackRef.current.duration),
+          playbackRate: recStateRef.current.playbackRate || 1,
+          position: Math.min(Math.max(0, secs), currentTrackRef.current.duration)
+        });
+      } catch {
+        // Safe fallback
+      }
+    }
   };
 
   const handleVolumeChange = (vol: number) => {
@@ -4238,7 +4321,6 @@ export default function App() {
           tracks={TRACK_CATALOG}
           currentTrack={currentTrack}
           isPlaying={isPlaying}
-          currentTime={currentTime}
           lyricsOffset={currentLyricsOffset}
           resolvingTrackId={resolvingTrackId}
           onSelectTrack={handleSelectTrack}
@@ -4922,7 +5004,6 @@ export default function App() {
                             title={currentTrack.title}
                             artist={currentTrack.artist}
                             lyrics={currentTrack.lyrics}
-                            currentTime={currentTime}
                             showLyricsOverlay={false}
                             lowCpuMode={lowCpuMode}
                             isPlaying={isPlaying}
@@ -4938,7 +5019,6 @@ export default function App() {
                           <VideoPlayer
                             track={currentTrack}
                             isPlaying={isPlaying}
-                            currentTime={currentTime}
                             hasLiveYouTubeStage={isYouTubeActive}
                             isYtVisualReady={isYtVisualReady}
                             ytStreamError={streamError}
@@ -4962,7 +5042,6 @@ export default function App() {
                         >
                           <LiveLyrics
                             lyrics={currentTrack.lyrics}
-                            currentTime={currentTime}
                             onSeek={handleSeek}
                             title={currentTrack.title}
                             artist={currentTrack.artist}
@@ -4987,7 +5066,6 @@ export default function App() {
                             <VideoPlayer
                               track={currentTrack}
                               isPlaying={isPlaying}
-                              currentTime={currentTime}
                               hasLiveYouTubeStage={isYouTubeActive}
                               isYtVisualReady={isYtVisualReady}
                               ytStreamError={streamError}
@@ -5008,7 +5086,6 @@ export default function App() {
                           >
                             <LiveLyrics
                               lyrics={currentTrack.lyrics}
-                              currentTime={currentTime}
                               onSeek={handleSeek}
                               title={currentTrack.title}
                               artist={currentTrack.artist}
@@ -5043,7 +5120,6 @@ export default function App() {
                           >
                             <LiveLyrics
                               lyrics={currentTrack.lyrics}
-                              currentTime={currentTime}
                               onSeek={handleSeek}
                               title={currentTrack.title}
                               artist={currentTrack.artist}
@@ -5133,7 +5209,6 @@ export default function App() {
                       tracks={queue.length > 0 ? queue : TRACK_CATALOG}
                       currentTrack={currentTrack}
                       isPlaying={isPlaying}
-                      currentTime={currentTime}
                       duration={currentTrack.duration}
                       lyrics={currentTrack.lyrics || []}
                       lyricsSynced={lyricsSynced}
@@ -5277,7 +5352,6 @@ export default function App() {
                   {currentTab === 'visualizer' && (
                     <VisualizerStudioView
                       currentTrack={currentTrack}
-                      currentTime={currentTime}
                       lowCpuMode={lowCpuMode}
                       isPlaying={isPlaying}
                     />
@@ -5319,7 +5393,6 @@ export default function App() {
               likedTrackIds={likedTrackIds}
               onToggleLike={handleToggleLike}
               onSeek={handleSeek}
-              currentTime={currentTime}
               radioStations={RADIO_STATIONS}
               onSelectRadio={handleSelectRadio}
               onOpenLyricCard={() => handleOpenLyricCard()}
@@ -5346,7 +5419,6 @@ export default function App() {
             onTogglePlay={handleTogglePlay}
             onNext={() => handleNext(false)}
             onPrev={handlePrev}
-            currentTime={currentTime}
             duration={currentTrack.duration}
             onSeek={handleSeek}
             volume={volume}
@@ -5388,7 +5460,9 @@ export default function App() {
             onOpenArtist={handleOpenArtistSpotlight}
             onOpenLyricCard={() => handleOpenLyricCard()}
             onSkipSeconds={(delta) =>
-              handleSeek(Math.max(0, Math.min(currentTrack.duration || 210, currentTime + delta)))
+              handleSeek(
+                Math.max(0, Math.min(currentTrack.duration || 210, sharedAudioEngine.getCurrentTime() + delta))
+              )
             }
             normalizationEnabled={normalizationEnabled}
             onToggleNormalization={handleToggleNormalization}
@@ -5410,7 +5484,6 @@ export default function App() {
         <FloatingMiniPlayer
           track={currentTrack}
           isPlaying={isPlaying}
-          currentTime={currentTime}
           duration={currentTrack.duration}
           lowCpuMode={lowCpuMode}
           onTogglePlay={handleTogglePlay}
@@ -5426,8 +5499,9 @@ export default function App() {
         />
       )}
 
-      {/* Add to Album / Pin / Note / Artist Follow Sheet & Lazy Modals */}
+      {/* Add to Album / Pin / Note / Artist Follow Sheet & Lazy Modals (strictly conditional mount!) */}
       <Suspense fallback={null}>
+      {Boolean(albumModalTrack) && (
       <AddToAlbumModal
         track={albumModalTrack}
         onClose={() => setAlbumModalTrack(null)}
@@ -5454,8 +5528,9 @@ export default function App() {
         onToggleTrackInAlbum={handleToggleTrackInAlbum}
         onAddToQueue={handleAddToQueue}
       />
+      )}
 
-      {/* Spotify-Style Preferences & Audio Settings Modal */}
+      {isSettingsOpen && (
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -5479,17 +5554,18 @@ export default function App() {
         onOpenProofOfStream={() => handleTabChange('proofOfStream')}
         onOpenPitchDeck={() => setIsPitchModalOpen(true)}
       />
+      )}
 
-      {/* Keyboard Shortcuts Reference Modal */}
+      {isShortcutsOpen && (
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+      )}
 
-      {/* Full Expanded Now Playing Sheet (Resso / Spotify Style) */}
+      {isExpandedPlayerOpen && (
       <ExpandedPlayerModal
         isOpen={isExpandedPlayerOpen}
         onClose={() => setIsExpandedPlayerOpen(false)}
         track={currentTrack}
         isPlaying={isPlaying}
-        currentTime={currentTime}
         duration={currentTrack.duration}
         isLiked={likedTrackIds.has(currentTrack.id)}
         shuffle={recState.shuffle}
@@ -5541,17 +5617,18 @@ export default function App() {
         onTriggerDesktopPip={handleOpenDesktopPip}
         isResolvingSharedTrack={isResolvingSharedTrack}
       />
+      )}
 
-      {/* Resso / Spotify Style Shareable Lyric Card Studio */}
+      {lyricCardState.open && (
       <LyricCardModal
         isOpen={lyricCardState.open}
         onClose={() => setLyricCardState({ open: false, lineIndex: null })}
         track={currentTrack}
         initialLineIndex={lyricCardState.lineIndex}
-        currentTime={currentTime}
       />
+      )}
 
-      {/* Spotify / YT Music Artist Spotlight & Follow Drawer */}
+      {Boolean(artistSpotlightName) && (
       <ArtistSpotlightModal
         artistName={artistSpotlightName}
         genreHint={currentTrack.genre}
@@ -5581,8 +5658,9 @@ export default function App() {
           setIsWalletModalOpen(true);
         }}
       />
+      )}
 
-      {/* Neon Auth Login / Account Modal */}
+      {isAuthModalOpen && (
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
@@ -5593,8 +5671,9 @@ export default function App() {
         onLogout={handleLogout}
         onOpenLibrary={() => setCurrentTab('favorites')}
       />
+      )}
 
-      {/* Solana Devnet Wallet Modal */}
+      {isWalletModalOpen && (
       <SolanaWalletModal
         isOpen={isWalletModalOpen}
         onClose={() => {
@@ -5607,12 +5686,14 @@ export default function App() {
         }
         activeTrackTitle={walletTargetArtist?.trackTitle || currentTrack.title}
       />
+      )}
 
-      {/* Pitch Deck Modal */}
+      {isPitchModalOpen && (
       <PitchDeckModal
         isOpen={isPitchModalOpen}
         onClose={() => setIsPitchModalOpen(false)}
       />
+      )}
       </Suspense>
 
       <ToastBanner

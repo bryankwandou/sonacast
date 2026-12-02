@@ -164,6 +164,16 @@ html[data-mobile-perf='true'] .blur-2xl {
   filter: none !important;
 }
 
+html[data-low-ram='true'] [class*='shadow-'],
+html[data-mobile-perf='true'] [class*='shadow-'] {
+  box-shadow: none !important;
+}
+
+html[data-low-ram='true'] [class*='group-hover:scale'],
+html[data-mobile-perf='true'] [class*='group-hover:scale'] {
+  transform: none !important;
+}
+
 html[data-low-ram='true'] *,
 html[data-mobile-perf='true'] * {
   scroll-behavior: auto !important;
@@ -174,6 +184,11 @@ html[data-android-bg='true'] *::before,
 html[data-android-bg='true'] *::after {
   animation-play-state: paused !important;
   transition: none !important;
+}
+
+.sc-cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
 }
 
 .sc-cv-auto {
