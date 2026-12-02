@@ -46,6 +46,8 @@ public class PlaybackForegroundService extends Service {
     public static final String EXTRA_ARTIST = "artist";
     public static final String EXTRA_PLAYING = "playing";
     public static final String EXTRA_LOW_CPU = "lowCpu";
+    public static final String EXTRA_DURATION_MS = "durationMs";
+    public static final String EXTRA_POSITION_MS = "positionMs";
 
     public interface MediaActionListener {
         void onMediaAction(String action);
@@ -72,6 +74,9 @@ public class PlaybackForegroundService extends Service {
     private String currentArtist = "24/7 Audio Stream";
     private boolean currentPlaying = false;
     private boolean currentLowCpu = false;
+    private long currentDurationMs = 0L;
+    private long currentPositionMs = -1L;
+    private boolean foregroundStarted = false;
 
     private final AudioManager.OnAudioFocusChangeListener focusChangeListener =
         new AudioManager.OnAudioFocusChangeListener() {
@@ -88,6 +93,8 @@ public class PlaybackForegroundService extends Service {
                         pausedByTransientFocusLoss = true;
                         dispatchToWebView("pause");
                     }
+                } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                    // Keep playback uninterrupted during brief notification sounds
                 } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
                     hasAudioFocus = true;
                     if (pausedByTransientFocusLoss) {
@@ -149,6 +156,11 @@ public class PlaybackForegroundService extends Service {
             public void onStop() {
                 dispatchToWebView("pause");
             }
+
+            @Override
+            public void onSeekTo(long pos) {
+                dispatchToWebView("seek:" + Math.max(0L, pos));
+            }
         });
         mediaSession.setActive(true);
     }
@@ -181,6 +193,7 @@ public class PlaybackForegroundService extends Service {
                 stopSilentAudioFlingerKeepalive();
                 abandonAudioFocus();
                 releaseLocks();
+                foregroundStarted = false;
                 stopForeground(true);
                 stopSelf();
                 return START_NOT_STICKY;
@@ -191,6 +204,10 @@ public class PlaybackForegroundService extends Service {
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 currentPlaying = intent.getBooleanExtra(EXTRA_PLAYING, false);
                 currentLowCpu = intent.getBooleanExtra(EXTRA_LOW_CPU, false);
+                long dur = intent.getLongExtra(EXTRA_DURATION_MS, 0L);
+                if (dur > 0L) currentDurationMs = dur;
+                long pos = intent.getLongExtra(EXTRA_POSITION_MS, -1L);
+                if (pos >= 0L) currentPositionMs = pos;
             }
         }
 
@@ -210,14 +227,19 @@ public class PlaybackForegroundService extends Service {
         updateMediaSessionState();
         Notification notification = buildMediaNotification();
 
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            );
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        if (!foregroundStarted) {
+            foregroundStarted = true;
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                );
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } else if (notificationManager != null) {
+            notificationManager.notify(NOTIFICATION_ID, notification);
         }
 
         return START_STICKY;
@@ -277,8 +299,8 @@ public class PlaybackForegroundService extends Service {
                 }
                 return;
             }
-            final int sampleRate = 16000;
-            final int frameCount = 1600; // 100ms zero-amplitude static PCM loop
+            final int sampleRate = 48000;
+            final int frameCount = 4800; // 100ms zero-amplitude static PCM loop at native mixer rate
             final int byteCount = frameCount * 2;
             byte[] silence = new byte[byteCount];
             AudioAttributes attrs = new AudioAttributes.Builder()
@@ -290,12 +312,15 @@ public class PlaybackForegroundService extends Service {
                 .setSampleRate(sampleRate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build();
-            AudioTrack track = new AudioTrack.Builder()
+            AudioTrack.Builder trackBuilder = new AudioTrack.Builder()
                 .setAudioAttributes(attrs)
                 .setAudioFormat(fmt)
                 .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(byteCount)
-                .build();
+                .setBufferSizeInBytes(byteCount);
+            if (Build.VERSION.SDK_INT >= 26) {
+                trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING);
+            }
+            AudioTrack track = trackBuilder.build();
             track.write(silence, 0, silence.length);
             track.setLoopPoints(0, frameCount, -1);
             track.setVolume(0.0f);
@@ -360,22 +385,27 @@ public class PlaybackForegroundService extends Service {
 
     private void updateMediaSessionState() {
         if (mediaSession == null) return;
-        MediaMetadata metadata = new MediaMetadata.Builder()
+        MediaMetadata.Builder metaBuilder = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist)
-            .build();
-        mediaSession.setMetadata(metadata);
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist);
+        if (currentDurationMs > 0L) {
+            metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, currentDurationMs);
+        }
+        mediaSession.setMetadata(metaBuilder.build());
 
         long actions = PlaybackState.ACTION_PLAY
             | PlaybackState.ACTION_PAUSE
             | PlaybackState.ACTION_PLAY_PAUSE
             | PlaybackState.ACTION_SKIP_TO_NEXT
             | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-            | PlaybackState.ACTION_STOP;
+            | PlaybackState.ACTION_STOP
+            | PlaybackState.ACTION_SEEK_TO;
         int state = currentPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+        long pos = currentPositionMs >= 0L ? currentPositionMs : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+        float speed = currentPlaying ? 1.0f : 0.0f;
         PlaybackState playbackState = new PlaybackState.Builder()
             .setActions(actions)
-            .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+            .setState(state, pos, speed)
             .build();
         mediaSession.setPlaybackState(playbackState);
     }
@@ -459,6 +489,7 @@ public class PlaybackForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        foregroundStarted = false;
         stopSilentAudioFlingerKeepalive();
         abandonAudioFocus();
         releaseLocks();

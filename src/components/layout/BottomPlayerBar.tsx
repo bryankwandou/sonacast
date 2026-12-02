@@ -903,6 +903,7 @@ export const BottomPlayerBar: React.FC<BottomPlayerBarProps> = ({
                           onClick={onToggleVocalReduction}
                           data-testid="dsp-vocal-toggle"
                           aria-pressed={vocalReductionEnabled}
+                          title="Boost singer voice clarity above crowded instruments"
                           className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[10px] font-bold cursor-pointer transition-colors border ${
                             vocalReductionEnabled
                               ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'

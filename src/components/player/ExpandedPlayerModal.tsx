@@ -846,6 +846,7 @@ export const ExpandedPlayerModal: React.FC<ExpandedPlayerModalProps> = ({
                           type="button"
                           onClick={onToggleVocalReduction}
                           aria-pressed={vocalReductionEnabled}
+                          title="Boost singer voice clarity above crowded instruments"
                           className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                             vocalReductionEnabled
                               ? 'bg-[var(--accent-emerald)] text-[var(--accent-fg)]'

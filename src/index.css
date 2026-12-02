@@ -149,15 +149,31 @@
   animation: sonacastEqBounce 0.85s ease-in-out infinite;
 }
 
-/* 1 GB Low-RAM compositor & offscreen list virtualization optimizations */
-html[data-low-ram='true'] [class*='backdrop-blur'] {
+/* 1 GB Low-RAM & Mobile WebView compositor optimizations */
+html[data-low-ram='true'] [class*='backdrop-blur'],
+html[data-mobile-perf='true'] [class*='backdrop-blur'] {
   --tw-backdrop-blur: none;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 
-html[data-low-ram='true'] * {
+html[data-low-ram='true'] .blur-3xl,
+html[data-mobile-perf='true'] .blur-3xl,
+html[data-low-ram='true'] .blur-2xl,
+html[data-mobile-perf='true'] .blur-2xl {
+  filter: none !important;
+}
+
+html[data-low-ram='true'] *,
+html[data-mobile-perf='true'] * {
   scroll-behavior: auto !important;
+}
+
+html[data-android-bg='true'] *,
+html[data-android-bg='true'] *::before,
+html[data-android-bg='true'] *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
 }
 
 .sc-cv-auto {

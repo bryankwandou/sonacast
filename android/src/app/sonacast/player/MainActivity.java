@@ -29,8 +29,11 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
     private volatile boolean latestLowCpu = false;
     private volatile String latestTitle = "Sonacast";
     private volatile String latestArtist = "24/7 Audio Stream";
+    private volatile long latestDurationMs = 0L;
+    private volatile long latestPositionMs = -1L;
     private volatile boolean inBackground = false;
     private boolean serviceActivated = false;
+    private boolean bgReinforced = false;
 
     private final Runnable bgResumeKickRunnable = new Runnable() {
         @Override
@@ -63,6 +66,7 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
         webView = new BackgroundAudioWebView(this);
         webView.setKeepAliveInBackground(true);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         // Critical on Android 8+: prevent OS from waiving/freezing the Chromium WebView renderer process in background
         if (Build.VERSION.SDK_INT >= 26) {
@@ -155,13 +159,22 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
         webView.loadUrl(SONACAST_ORIGIN);
     }
 
-    private void pushForegroundServiceState(String title, String artist, boolean playing, boolean lowCpu) {
+    private void pushForegroundServiceState(
+        String title,
+        String artist,
+        boolean playing,
+        boolean lowCpu,
+        long durationMs,
+        long positionMs
+    ) {
         Intent svc = new Intent(MainActivity.this, PlaybackForegroundService.class);
         svc.setAction(PlaybackForegroundService.ACTION_UPDATE);
         svc.putExtra(PlaybackForegroundService.EXTRA_TITLE, title);
         svc.putExtra(PlaybackForegroundService.EXTRA_ARTIST, artist);
         svc.putExtra(PlaybackForegroundService.EXTRA_PLAYING, playing);
         svc.putExtra(PlaybackForegroundService.EXTRA_LOW_CPU, lowCpu);
+        svc.putExtra(PlaybackForegroundService.EXTRA_DURATION_MS, durationMs);
+        svc.putExtra(PlaybackForegroundService.EXTRA_POSITION_MS, positionMs);
         if (Build.VERSION.SDK_INT >= 26) {
             startForegroundService(svc);
         } else {
@@ -171,11 +184,20 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
 
     private void reinforceBackgroundPlayback() {
         inBackground = true;
+        if (bgReinforced) return;
+        bgReinforced = true;
         if (webView == null) return;
         webView.setKeepAliveInBackground(true);
         if (latestIsPlaying) {
             serviceActivated = true;
-            pushForegroundServiceState(latestTitle, latestArtist, true, latestLowCpu);
+            pushForegroundServiceState(
+                latestTitle,
+                latestArtist,
+                true,
+                latestLowCpu,
+                latestDurationMs,
+                latestPositionMs
+            );
             webView.onResume();
             webView.resumeTimers();
             webView.evaluateJavascript(
@@ -183,9 +205,7 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
                 null
             );
             mainHandler.removeCallbacks(bgResumeKickRunnable);
-            mainHandler.postDelayed(bgResumeKickRunnable, 250L);
-            mainHandler.postDelayed(bgResumeKickRunnable, 850L);
-            mainHandler.postDelayed(bgResumeKickRunnable, 1800L);
+            mainHandler.postDelayed(bgResumeKickRunnable, 700L);
         }
     }
 
@@ -218,6 +238,7 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
     protected void onResume() {
         super.onResume();
         inBackground = false;
+        bgReinforced = false;
         mainHandler.removeCallbacks(bgResumeKickRunnable);
         if (rootContainer != null) {
             rootContainer.requestApplyInsets();
@@ -291,10 +312,35 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
             final boolean isPlaying,
             final boolean lowCpuMode
         ) {
+            syncPlaybackStateEx(
+                title,
+                artist,
+                isPlaying,
+                lowCpuMode,
+                latestDurationMs,
+                latestPositionMs
+            );
+        }
+
+        @JavascriptInterface
+        public void syncPlaybackStateEx(
+            final String title,
+            final String artist,
+            final boolean isPlaying,
+            final boolean lowCpuMode,
+            final long durationMs,
+            final long positionMs
+        ) {
             latestTitle = (title != null && !title.isEmpty()) ? title : "Sonacast";
             latestArtist = (artist != null && !artist.isEmpty()) ? artist : "24/7 Audio Stream";
             latestIsPlaying = isPlaying;
             latestLowCpu = lowCpuMode;
+            if (durationMs > 0L) {
+                latestDurationMs = durationMs;
+            }
+            if (positionMs >= 0L) {
+                latestPositionMs = positionMs;
+            }
             if (!isPlaying && !serviceActivated) {
                 return;
             }
@@ -302,7 +348,14 @@ public class MainActivity extends Activity implements PlaybackForegroundService.
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    pushForegroundServiceState(latestTitle, latestArtist, isPlaying, lowCpuMode);
+                    pushForegroundServiceState(
+                        latestTitle,
+                        latestArtist,
+                        isPlaying,
+                        lowCpuMode,
+                        latestDurationMs,
+                        latestPositionMs
+                    );
                 }
             });
         }

@@ -41,7 +41,7 @@ const LOUDNESS_TARGET_LUFS: Record<LoudnessTarget, number> = {
 const EQ_GAIN_PRESETS: Record<EqPreset, [number, number, number]> = {
   flat: [0, 0, 0],
   bass: [6.5, -1, 1.5],
-  vocal: [-2, 5.5, 2.5],
+  vocal: [-2.5, 4.5, 2.2],
   club: [5, 1.5, 4.5],
   acoustic: [2, 2.5, 3]
 };
@@ -50,7 +50,7 @@ const EQ_GAIN_PRESETS: Record<EqPreset, [number, number, number]> = {
 const EQ_MAKEUP_GAIN_DB: Record<EqPreset, number> = {
   flat: 0,
   bass: -2.6,
-  vocal: -2.2,
+  vocal: -0.8,
   club: -3.5,
   acoustic: -2.4
 };
@@ -139,6 +139,7 @@ export class AudioEngine {
 
   // Real-time K-Weighted AGC dynamic loudness state
   private agcInterval: number | null = null;
+  private agcIntervalMs = 0;
   private kWeightTimeBuf: Float32Array<ArrayBuffer> = new Float32Array(new ArrayBuffer(512 * 4));
   private postTimeBuf: Float32Array<ArrayBuffer> = new Float32Array(new ArrayBuffer(512 * 4));
   private currentAgcGainDb = 0;
@@ -250,6 +251,7 @@ export class AudioEngine {
       document.addEventListener('visibilitychange', () => {
         this.isDocumentHidden = document.visibilityState === 'hidden';
         if (this.isDocumentHidden) {
+          this.syncAgcLoopState();
           if (this.isPlaying) {
             this.wasPlayingBeforeSleep = true;
             if (this.activeBackend === 'youtube' && this.currentTime >= 0) {
@@ -267,6 +269,7 @@ export class AudioEngine {
           return;
         }
         this.syncBgWorkerState();
+        this.syncAgcLoopState();
         this.scheduleWakeRecovery();
       });
 
@@ -438,8 +441,16 @@ export class AudioEngine {
     }
   }
 
+  private isNativeAndroidApp(): boolean {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      (window as unknown as { SonacastAndroid?: { isNativeApp?: () => boolean } }).SonacastAndroid?.isNativeApp?.()
+    );
+  }
+
   public setLowCpuMode(enabled: boolean) {
     this.lowCpuMode = Boolean(enabled);
+    this.syncAgcLoopState();
     if (this.activeBackend === 'youtube' && this.isPlaying) {
       this.startYouTubePoll();
     } else if (this.activeBackend === 'html5' && this.isPlaying) {
@@ -538,13 +549,10 @@ export class AudioEngine {
   }
 
   private syncBgWorkerState() {
+    const isBgSession = this.isDocumentHidden || this.androidInBackground;
     const needsTick =
       this.bgWorkerTimers.size > 0 ||
-      (this.isDocumentHidden &&
-        (this.isPlaying ||
-          this.html5PlayPending ||
-          this.ytPollGen === this.playGeneration ||
-          this.html5PollGen === this.playGeneration));
+      (isBgSession && (this.isPlaying || this.html5PlayPending));
     if (needsTick) {
       const worker = this.ensureBgWorker();
       if (worker && !this.bgWorkerRunning) {
@@ -589,7 +597,7 @@ export class AudioEngine {
       }
     }
 
-    if (this.isDocumentHidden && this.bgWorkerTickCount % 2 === 0) {
+    if ((this.isDocumentHidden || this.androidInBackground) && this.bgWorkerTickCount % 4 === 0) {
       if (this.activeBackend === 'youtube' && this.ytPollGen === this.playGeneration) {
         this.runYouTubePollTick(this.ytPollGen);
       } else if (this.activeBackend === 'html5' && this.html5PollGen === this.playGeneration) {
@@ -755,7 +763,7 @@ export class AudioEngine {
       this.gainNode.connect(this.ctx.destination);
       this.applyEqFilters();
       this.applyDspSettings();
-      this.startAgcLoop();
+      this.syncAgcLoopState();
 
       this.freqArray = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
       this.waveArray = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
@@ -774,33 +782,85 @@ export class AudioEngine {
         this.mediaSourceNode = this.ctx.createMediaElementSource(this.audioElement);
         this.mediaSourceNode.connect(this.bypassGainNode);
 
-        // Stereo center-channel attenuation (L-R / R-L) + sub-200Hz bass preservation
+        // Studio Mid-Side (M/S) Vocal Clarity & Presence Enhancer (never cancels center vocals!)
         const splitter = this.ctx.createChannelSplitter(2);
         const merger = this.ctx.createChannelMerger(2);
-        const invertRight = this.ctx.createGain();
-        invertRight.gain.value = -1;
-        const invertLeft = this.ctx.createGain();
-        invertLeft.gain.value = -1;
-        const bassKeepFilter = this.ctx.createBiquadFilter();
-        bassKeepFilter.type = 'lowpass';
-        bassKeepFilter.frequency.value = 200;
-        const bassKeepGain = this.ctx.createGain();
-        bassKeepGain.gain.value = 0.68;
+
+        const lToMid = this.ctx.createGain();
+        lToMid.gain.value = 0.5;
+        const rToMid = this.ctx.createGain();
+        rToMid.gain.value = 0.5;
+        const midBus = this.ctx.createGain();
+        midBus.gain.value = 1;
+
+        const midMudCut = this.ctx.createBiquadFilter();
+        midMudCut.type = 'peaking';
+        midMudCut.frequency.value = 260;
+        midMudCut.Q.value = 1.0;
+        midMudCut.gain.value = -2.5;
+
+        const midPresence = this.ctx.createBiquadFilter();
+        midPresence.type = 'peaking';
+        midPresence.frequency.value = 2800;
+        midPresence.Q.value = 0.9;
+        midPresence.gain.value = 5.0;
+
+        const midAir = this.ctx.createBiquadFilter();
+        midAir.type = 'highshelf';
+        midAir.frequency.value = 6500;
+        midAir.gain.value = 1.8;
+
+        const midBoostGain = this.ctx.createGain();
+        midBoostGain.gain.value = 1.18;
+
+        const lToSide = this.ctx.createGain();
+        lToSide.gain.value = 0.5;
+        const rToSide = this.ctx.createGain();
+        rToSide.gain.value = -0.5;
+        const sideBus = this.ctx.createGain();
+        sideBus.gain.value = 1;
+
+        const sidePocketCut = this.ctx.createBiquadFilter();
+        sidePocketCut.type = 'peaking';
+        sidePocketCut.frequency.value = 2600;
+        sidePocketCut.Q.value = 0.8;
+        sidePocketCut.gain.value = -3.0;
+
+        const sideTrimGain = this.ctx.createGain();
+        sideTrimGain.gain.value = 0.72;
+
+        const sideInvertRight = this.ctx.createGain();
+        sideInvertRight.gain.value = -1;
 
         this.mediaSourceNode.connect(splitter);
-        splitter.connect(merger, 0, 0);
-        splitter.connect(invertRight, 1);
-        invertRight.connect(merger, 0, 0);
 
-        splitter.connect(merger, 1, 1);
-        splitter.connect(invertLeft, 0);
-        invertLeft.connect(merger, 0, 1);
+        // Orthogonal Mid sum: M = 0.5*L + 0.5*R
+        splitter.connect(lToMid, 0);
+        splitter.connect(rToMid, 1);
+        lToMid.connect(midBus);
+        rToMid.connect(midBus);
+        midBus.connect(midMudCut);
+        midMudCut.connect(midPresence);
+        midPresence.connect(midAir);
+        midAir.connect(midBoostGain);
+
+        // Orthogonal Side diff: S = 0.5*L - 0.5*R
+        splitter.connect(lToSide, 0);
+        splitter.connect(rToSide, 1);
+        lToSide.connect(sideBus);
+        rToSide.connect(sideBus);
+        sideBus.connect(sidePocketCut);
+        sidePocketCut.connect(sideTrimGain);
+
+        // Reconstruct L = M + S, R = M - S cleanly into vocalOutGainNode
+        midBoostGain.connect(merger, 0, 0);
+        sideTrimGain.connect(merger, 0, 0);
+
+        midBoostGain.connect(merger, 0, 1);
+        sideTrimGain.connect(sideInvertRight);
+        sideInvertRight.connect(merger, 0, 1);
 
         merger.connect(this.vocalOutGainNode);
-
-        this.mediaSourceNode.connect(bassKeepFilter);
-        bassKeepFilter.connect(bassKeepGain);
-        bassKeepGain.connect(this.vocalOutGainNode);
       } catch {
         // Safe fallback if browser blocks media source attachment
       }
@@ -853,6 +913,7 @@ export class AudioEngine {
         }
         if (!this.isPlaying) {
           this.isPlaying = true;
+          this.syncAgcLoopState();
           this.notifyState();
         }
         const activeUrl = this.lastAudioUrl ? this.isSameOriginAudioFile(this.lastAudioUrl) : null;
@@ -895,6 +956,7 @@ export class AudioEngine {
         }
         if (this.isPlaying) {
           this.isPlaying = false;
+          this.syncAgcLoopState();
           this.notifyState();
         }
       });
@@ -1332,6 +1394,9 @@ export class AudioEngine {
       this.cancelWorkerTimer(this.transitionKeepaliveTimer);
       this.transitionKeepaliveTimer = null;
     }
+    if (this.isNativeAndroidApp()) {
+      return;
+    }
     try {
       if (!this.keepaliveAudioEl && typeof Audio !== 'undefined') {
         const wavUrl = this.ensureKeepaliveAudioUrl();
@@ -1454,6 +1519,7 @@ export class AudioEngine {
     this.clearYouTubeFade();
     this.startTransitionKeepalive(0);
     this.isPlaying = false;
+    this.syncAgcLoopState();
     this.currentTime = this.duration;
     this.notifyTime();
     this.notifyState();
@@ -1477,6 +1543,7 @@ export class AudioEngine {
     this.clearYouTubeResumeCheck();
     this.clearYouTubeFade();
     this.stopYouTubePoll();
+    this.syncAgcLoopState();
     this.ytNearEndLastPos = -1;
     this.ytNearEndStallSince = 0;
     this.setYtVisualReady(false);
@@ -1846,6 +1913,7 @@ export class AudioEngine {
     this.stopHtml5Poll();
     this.clearHtml5BlobPrefetch();
     this.usingPassthroughStream = false;
+    this.syncAgcLoopState();
     this.blobRecoverInFlight = false;
     this.html5PlayPending = false;
     this.pendingHtml5SeekSeconds = null;
@@ -1947,7 +2015,7 @@ export class AudioEngine {
 
   private startHtml5Poll() {
     this.stopHtml5Poll();
-    const intervalMs = this.isDocumentHidden ? 800 : this.lowCpuMode ? 400 : 250;
+    const intervalMs = this.isDocumentHidden || this.androidInBackground ? 1000 : this.lowCpuMode ? 450 : 250;
     const pollGen = this.playGeneration;
     this.html5PollGen = pollGen;
     this.html5LastPos = this.getActiveHtml5Element()?.currentTime ?? -1;
@@ -1982,10 +2050,11 @@ export class AudioEngine {
         this.completeCurrentTrack(pollGen);
         return;
       }
+      const isBgSession = this.isDocumentHidden || this.androidInBackground;
       if (
-        this.isDocumentHidden &&
+        isBgSession &&
         this.isPlaying &&
-        this.wasPlayingBeforeSleep &&
+        (this.wasPlayingBeforeSleep || this.androidInBackground) &&
         nowMs - this.lastPauseCalledAt > 1500 &&
         nowMs - this.ytLastBgKickAt >= 650 &&
         (ytState === 2 || ytState === 5 || ytState === -1) &&
@@ -2159,7 +2228,7 @@ export class AudioEngine {
     this.ytMidStallSince = 0;
     this.ytMidStallLastPos = -1;
     this.ytMidStallRecoveries = 0;
-    const intervalMs = this.isDocumentHidden ? 800 : this.lowCpuMode ? 400 : 250;
+    const intervalMs = this.isDocumentHidden || this.androidInBackground ? 1000 : this.lowCpuMode ? 450 : 250;
     const pollGen = this.playGeneration;
     this.ytPollGen = pollGen;
     this.ytPollInterval = window.setInterval(() => {
@@ -2672,6 +2741,7 @@ export class AudioEngine {
       this.isPlaying = true;
       this.wasPlayingBeforeSleep = true;
       this.startTransitionKeepalive(0);
+      this.syncAgcLoopState();
       this.notifyState();
       this.startHtml5Poll();
       if (!this.isLiveStream) {
@@ -2768,6 +2838,7 @@ export class AudioEngine {
     this.clearYouTubeResumeCheck();
     this.stopYouTubePoll();
     this.stopHtml5Poll();
+    this.syncAgcLoopState();
     this.syncBgWorkerState();
     const activeEl = this.getActiveHtml5Element();
     if (this.activeBackend === 'html5' && activeEl) {
@@ -2859,6 +2930,7 @@ export class AudioEngine {
         .then(() => {
           this.isPlaying = true;
           this.wasPlayingBeforeSleep = true;
+          this.syncAgcLoopState();
           this.notifyState();
         })
         .catch(() => {
@@ -3135,14 +3207,38 @@ export class AudioEngine {
     }
   }
 
-  private startAgcLoop() {
-    if (typeof window === 'undefined' || this.agcInterval !== null) return;
-    // Register read-only diagnostic hook for live verification
+  private stopAgcLoop() {
+    if (this.agcInterval !== null) {
+      clearInterval(this.agcInterval);
+      this.agcInterval = null;
+      this.agcIntervalMs = 0;
+    }
+  }
+
+  private syncAgcLoopState() {
+    if (typeof window === 'undefined') return;
     (window as unknown as Record<string, unknown>).__getSonacastAudioTelemetry = () =>
       this.getLoudnessTelemetry();
+    const shouldRun =
+      Boolean(this.ctx) &&
+      this.activeBackend === 'html5' &&
+      !this.usingPassthroughStream &&
+      this.isPlaying &&
+      !this.androidInBackground &&
+      !this.isDocumentHidden;
+    if (!shouldRun) {
+      this.stopAgcLoop();
+      return;
+    }
+    const intervalMs = this.lowCpuMode ? 260 : 160;
+    if (this.agcInterval !== null && this.agcIntervalMs === intervalMs) {
+      return;
+    }
+    this.stopAgcLoop();
+    this.agcIntervalMs = intervalMs;
     this.agcInterval = window.setInterval(() => {
       this.stepDynamicLoudnessControl();
-    }, 80);
+    }, intervalMs);
   }
 
   private computeRmsDbfs(buf: Float32Array): number {
@@ -3215,7 +3311,11 @@ export class AudioEngine {
     if (!this.ctx || !this.lowFilter || !this.midFilter || !this.highFilter) return;
     const [lowGain, midGain, highGain] = EQ_GAIN_PRESETS[this.eqPreset] || [0, 0, 0];
     const now = this.ctx.currentTime;
+    const midFreq = this.eqPreset === 'vocal' ? 2500 : 1100;
+    const midQ = this.eqPreset === 'vocal' ? 0.95 : 0.85;
     this.lowFilter.gain.setTargetAtTime(lowGain, now, 0.02);
+    this.midFilter.frequency.setTargetAtTime(midFreq, now, 0.02);
+    this.midFilter.Q.setTargetAtTime(midQ, now, 0.02);
     this.midFilter.gain.setTargetAtTime(midGain, now, 0.02);
     this.highFilter.gain.setTargetAtTime(highGain, now, 0.02);
 
@@ -3272,7 +3372,7 @@ export class AudioEngine {
         0.03
       );
       this.vocalOutGainNode.gain.setTargetAtTime(
-        this.vocalReductionEnabled ? 0.92 : 0,
+        this.vocalReductionEnabled ? 1.0 : 0,
         now,
         0.03
       );
@@ -3428,6 +3528,7 @@ export class AudioEngine {
 
   public setAndroidBackgroundState(inBg: boolean): void {
     this.androidInBackground = Boolean(inBg);
+    this.syncAgcLoopState();
     if (this.androidInBackground) {
       if (this.isPlaying) {
         this.wasPlayingBeforeSleep = true;

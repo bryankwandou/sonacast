@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { sharedAudioEngine } from '../../services/audioEngine';
 import { applyCoverFallback, DEFAULT_COVER_DATA_URI } from '../../utils/coverFallback';
 import { Disc3, Radio } from 'lucide-react';
@@ -22,22 +22,48 @@ export const VinylCover: React.FC<VinylCoverProps> = ({
   isPlaying,
   lowCpuMode = false
 }) => {
-  const [bassLevel, setBassLevel] = useState(0);
+  const ambientGlowRef = useRef<HTMLDivElement | null>(null);
+  const discRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const resetTransforms = () => {
+      if (ambientGlowRef.current) {
+        ambientGlowRef.current.style.transform = 'scale(1)';
+      }
+      if (discRef.current) {
+        discRef.current.style.transform = 'scale(1)';
+      }
+    };
+
     if (!isPlaying || lowCpuMode) {
+      resetTransforms();
       return;
     }
-    let animId: number;
-    const poll = () => {
-      const spectrum = sharedAudioEngine.getSpectrum();
-      setBassLevel(spectrum.bass);
+
+    let animId = 0;
+    let lastFrameMs = 0;
+    const poll = (now: number) => {
+      if (now - lastFrameMs >= 85) {
+        lastFrameMs = now;
+        const hidden =
+          typeof document !== 'undefined' &&
+          (document.hidden || document.documentElement.dataset.androidBg === 'true');
+        if (!hidden) {
+          const bass = sharedAudioEngine.getSpectrum().bass;
+          if (ambientGlowRef.current) {
+            ambientGlowRef.current.style.transform = `scale(${(1 + bass * 0.4).toFixed(3)})`;
+          }
+          if (discRef.current) {
+            discRef.current.style.transform = `scale(${(1 + bass * 0.04).toFixed(3)})`;
+          }
+        }
+      }
       animId = requestAnimationFrame(poll);
     };
     animId = requestAnimationFrame(poll);
     return () => {
       cancelAnimationFrame(animId);
-      setBassLevel(0);
+      resetTransforms();
     };
   }, [isPlaying, lowCpuMode]);
 
@@ -48,22 +74,22 @@ export const VinylCover: React.FC<VinylCoverProps> = ({
     >
       {/* Background ambient lighting */}
       <div
+        ref={ambientGlowRef}
         className="absolute w-80 h-80 sm:w-96 sm:h-96 rounded-full bg-[var(--accent-soft)] blur-3xl pointer-events-none transition-transform duration-100 ease-out"
-        style={{
-          transform: `scale(${1 + bassLevel * 0.4})`
-        }}
+        style={{ transform: 'scale(1)' }}
       />
 
       {/* Main Turntable Stage */}
       <div className="relative flex items-center justify-center">
         {/* Vinyl Disc */}
         <div
+          ref={discRef}
           className={`relative w-56 h-56 sm:w-72 sm:h-72 rounded-full bg-gradient-to-tr from-black via-[#111622] to-black shadow-2xl border-4 border-[#1E2536] flex items-center justify-center transition-transform duration-75 ${
             isPlaying ? 'animate-[spin_20s_linear_infinite]' : ''
           }`}
           style={{
-            boxShadow: `0 20px 50px rgba(0, 0, 0, 0.45), 0 0 ${20 + bassLevel * 40}px rgba(16, 185, 129, ${0.15 + bassLevel * 0.25})`,
-            transform: `scale(${1 + bassLevel * 0.04})`
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45), 0 0 28px rgba(16, 185, 129, 0.22)',
+            transform: 'scale(1)'
           }}
         >
           {/* Vinyl Grooves */}

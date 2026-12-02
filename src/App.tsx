@@ -203,6 +203,31 @@ import {
   X
 } from 'lucide-react';
 
+function getMobileDeviceProfile(): {
+  isNativeAndroid: boolean;
+  isMobileOrTouch: boolean;
+  navMem: number | undefined;
+  cores: number | undefined;
+} {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { isNativeAndroid: false, isMobileOrTouch: false, navMem: undefined, cores: undefined };
+  }
+  const win = window as unknown as {
+    SonacastAndroid?: { isNativeApp?: () => boolean };
+  };
+  const isNativeAndroid = Boolean(win.SonacastAndroid?.isNativeApp?.());
+  const isCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const navMem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+  const cores = navigator.hardwareConcurrency;
+  return {
+    isNativeAndroid,
+    isMobileOrTouch: isNativeAndroid || isCoarsePointer || isMobileUa,
+    navMem,
+    cores
+  };
+}
+
 export default function App() {
   const { t } = useAppPreferences();
   const [currentTab, setCurrentTab] = useState<TabType>(() => {
@@ -371,17 +396,21 @@ export default function App() {
     };
   }, [isTopSearchFocused, topSearchInput]);
 
-  // 24/7 Low-CPU / 1 GB Low-RAM auto-detection, Floating Mini Icon & Desktop PiP
+  // 24/7 Low-CPU / 1 GB Low-RAM & mobile WebView auto-detection, Floating Mini Icon & Desktop PiP
   const [lowCpuMode, setLowCpuMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('sonacast_low_cpu_mode');
       if (saved !== null) return saved === 'true';
-      if (typeof navigator !== 'undefined') {
-        const navMem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
-        const cores = navigator.hardwareConcurrency;
-        if ((typeof navMem === 'number' && navMem <= 2) || (typeof cores === 'number' && cores <= 2)) {
-          return true;
-        }
+      const { isNativeAndroid, isMobileOrTouch, navMem, cores } = getMobileDeviceProfile();
+      if (isNativeAndroid) return true;
+      if ((typeof navMem === 'number' && navMem <= 2) || (typeof cores === 'number' && cores <= 2)) {
+        return true;
+      }
+      if (
+        isMobileOrTouch &&
+        ((typeof navMem === 'number' && navMem <= 4) || (typeof cores === 'number' && cores <= 4))
+      ) {
+        return true;
       }
       return false;
     } catch {
@@ -575,6 +604,8 @@ export default function App() {
   const autoRetryCountRef = useRef(0);
   const lastErrAutoSkipAtRef = useRef(0);
   const lowCpuModeRef = useRef(lowCpuMode);
+  const isAndroidBgRef = useRef(false);
+  const isMobileTouchRef = useRef(getMobileDeviceProfile().isMobileOrTouch);
   const isExpandedPlayerOpenRef = useRef(isExpandedPlayerOpen);
   const lastTimeCommitMsRef = useRef(0);
   const lastCommittedSecRef = useRef(-1);
@@ -1031,7 +1062,7 @@ export default function App() {
   useEffect(() => {
     const unsubTime = sharedAudioEngine.subscribeTimeUpdate((t) => {
       currentTimeRef.current = t;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if ((typeof document !== 'undefined' && document.hidden) || isAndroidBgRef.current) return;
       const now = performance.now();
       const needsSmoothLyrics =
         isStageVisibleRef.current ||
@@ -1045,7 +1076,7 @@ export default function App() {
         setCurrentTime(sec);
         return;
       }
-      const minGapMs = lowCpuModeRef.current ? 450 : 220;
+      const minGapMs = lowCpuModeRef.current || isMobileTouchRef.current ? 480 : 220;
       if (now - lastTimeCommitMsRef.current < minGapMs) return;
       lastTimeCommitMsRef.current = now;
       lastCommittedSecRef.current = Math.floor(t);
@@ -3655,7 +3686,14 @@ export default function App() {
     }
   }, [isPlaying, currentTrack.id, currentTrack.duration, recState.playbackRate]);
 
-  // Low-CPU 24/7 mode, 1 GB Low-RAM compositor hints, Android Foreground Service bridge, WakeLock & Desktop PiP sync
+  // Low-CPU 24/7 mode, 1 GB Low-RAM & mobile WebView compositor hints, Android Foreground Service bridge, WakeLock & Desktop PiP sync
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const { isNativeAndroid, isMobileOrTouch } = getMobileDeviceProfile();
+    isMobileTouchRef.current = isMobileOrTouch;
+    document.documentElement.dataset.mobilePerf = isNativeAndroid || isMobileOrTouch ? 'true' : 'false';
+  }, []);
+
   useEffect(() => {
     sharedAudioEngine.setLowCpuMode(lowCpuMode);
     if (typeof document !== 'undefined') {
@@ -3713,18 +3751,40 @@ export default function App() {
     const win = window as unknown as {
       SonacastAndroid?: {
         syncPlaybackState?: (title: string, artist: string, isPlaying: boolean, lowCpuMode: boolean) => void;
+        syncPlaybackStateEx?: (
+          title: string,
+          artist: string,
+          isPlaying: boolean,
+          lowCpuMode: boolean,
+          durationMs: number,
+          positionMs: number
+        ) => void;
       };
       __sonacastNativeMediaAction?: (action: string) => void;
       __sonacastAndroidBackgroundState?: (inBg: boolean) => void;
       __sonacastAndroidBgKeepAlive?: () => void;
     };
 
-    win.SonacastAndroid?.syncPlaybackState?.(
-      currentTrack.title,
-      currentTrack.artist,
-      isPlaying || Boolean(resolvingTrackId),
-      lowCpuMode
-    );
+    const durationMs = Math.max(0, Math.round((currentTrack.duration || 0) * 1000));
+    const positionMs = Math.max(0, Math.round((currentTimeRef.current || 0) * 1000));
+    const activePlay = isPlaying || Boolean(resolvingTrackId);
+    if (win.SonacastAndroid?.syncPlaybackStateEx) {
+      win.SonacastAndroid.syncPlaybackStateEx(
+        currentTrack.title,
+        currentTrack.artist,
+        activePlay,
+        lowCpuMode,
+        durationMs,
+        positionMs
+      );
+    } else {
+      win.SonacastAndroid?.syncPlaybackState?.(
+        currentTrack.title,
+        currentTrack.artist,
+        activePlay,
+        lowCpuMode
+      );
+    }
 
     win.__sonacastNativeMediaAction = (action: string) => {
       if (action === 'play') {
@@ -3739,17 +3799,36 @@ export default function App() {
         handleNextRef.current(false);
       } else if (action === 'prev') {
         handlePrev();
+      } else if (action.startsWith('seek:')) {
+        const posMs = Number(action.slice(5));
+        if (Number.isFinite(posMs) && posMs >= 0) {
+          sharedAudioEngine.seek(posMs / 1000);
+        }
       }
     };
 
     win.__sonacastAndroidBackgroundState = (inBg: boolean) => {
-      sharedAudioEngine.setAndroidBackgroundState(Boolean(inBg));
+      const flag = Boolean(inBg);
+      isAndroidBgRef.current = flag;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.androidBg = flag ? 'true' : 'false';
+      }
+      sharedAudioEngine.setAndroidBackgroundState(flag);
     };
 
     win.__sonacastAndroidBgKeepAlive = () => {
       sharedAudioEngine.kickAndroidBackgroundPlayback();
     };
-  }, [currentTrack.id, currentTrack.title, currentTrack.artist, isPlaying, resolvingTrackId, lowCpuMode, handlePrev]);
+  }, [
+    currentTrack.id,
+    currentTrack.title,
+    currentTrack.artist,
+    currentTrack.duration,
+    isPlaying,
+    resolvingTrackId,
+    lowCpuMode,
+    handlePrev
+  ]);
 
   useEffect(() => {
     if (!pipControllerRef.current?.isOpen()) return;

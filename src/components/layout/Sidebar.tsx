@@ -291,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Smartphone size={13} className="text-[var(--accent-text)] shrink-0" />
             <span className="truncate">{t.downloadApk}</span>
           </span>
-          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">v2.2.1 APK</span>
+          <span className="text-[9px] font-mono text-[var(--text-dim)] uppercase shrink-0">v2.2.2 APK</span>
         </a>
       </div>
     </div>
